@@ -60,45 +60,10 @@ const bases = {
 const day = 86400000,
   today = Math.floor(Date.now() / day),
   fmt = (n) => n.toLocaleString("en-US");
-const names = [
-  "Aarav Shah",
-  "Meera Joshi",
-  "Kabir Singh",
-  "Ananya Rao",
-  "Ishaan Jain",
-  "Riya Patel",
-  "Dev Kapoor",
-  "Neha Gupta",
-  "Arjun Sen",
-  "Zoya Khan",
-];
-let me = "3",
+let me,
+  people = [],
   period = 0,
-  query = "",
-  people = names.map((name, i) => {
-    let seed = 742 + i,
-      rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    let solves = [];
-    for (let j = 0; j < 480; j++) {
-      if (rand() > 0.89 - i * 0.061) continue;
-      let platform = Object.keys(bases)[j % 4],
-        r = 800 + ((j * 13 + Math.floor(j / 4)) % 17) * 100;
-      if (platform === "LeetCode") r = [900, 1400, 2300][Math.floor(j / 4) % 3];
-      solves.push({
-        platform,
-        title: "Challenge #" + (j + 1),
-        rating: r,
-        date: today - Math.floor(rand() * 110),
-      });
-    }
-    return {
-      id: String(i),
-      name,
-      solves,
-      handles:
-        i === 3 ? JSON.parse(localStorage.getItem("demoHandles") || "{}") : {},
-    };
-  });
+  query = "";
 let cloud,
   config = import.meta.env.VITE_FIREBASE_CONFIG;
 const points = (s) => scales[(s.rating - 800) / 100] || 0,
@@ -146,6 +111,7 @@ function rows() {
   icons();
 }
 function render() {
+  if (!cloud) return;
   let id = location.hash.slice(1),
     p = ranked().find((x) => x.id === (id === "me" ? me : id));
   $("#login").innerHTML = cloud
@@ -161,7 +127,7 @@ function render() {
     icons();
     return;
   }
-  main.innerHTML = `<section class="hero"><canvas width="300" height="90"></canvas><div><small><i data-lucide="users"></i> FRIENDS LEAGUE</small><h1>Leaderboard</h1>${people.length} coders &nbsp; · &nbsp; ${cloud ? "Shared league" : "Demo league"}</div></section>
+  main.innerHTML = `<section class="hero"><canvas width="300" height="90"></canvas><div><small><i data-lucide="users"></i> FRIENDS LEAGUE</small><h1>Leaderboard</h1>${people.length} coders &nbsp; · &nbsp; Private league</div></section>
 <div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><i data-lucide="search"></i><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
 <section class="panel"><div class="row head"><span>Rank</span><span>Coder</span><span>Solved</span><span class="chart">Last 14 days</span><span>Points</span></div><div id="rows"></div></section>`;
   draw();
@@ -175,7 +141,7 @@ function profile(p) {
   let mine = people.find((x) => x.id === me),
     key = (s) => s.platform + ":" + (s.url || s.title),
     done = new Set(mine?.solves.map(key));
-  main.innerHTML = `<button data-go=""><i data-lucide="arrow-left"></i> Leaderboard</button><section class="panel detail"><h2 class="person">${avatar(p)}${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${p.list.length} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · ${cloud ? "League" : "Demo"} statistics</p><div class="stack">${Object.keys(
+  main.innerHTML = `<button data-go=""><i data-lucide="arrow-left"></i> Leaderboard</button><section class="panel detail"><h2 class="person">${avatar(p)}${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${p.list.length} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
     bases,
   )
     .map((k) => {
@@ -228,11 +194,7 @@ function profile(p) {
       $("form").onsubmit = async (e) => {
         e.preventDefault();
         let handles = Object.fromEntries(new FormData(e.target));
-        if (cloud) await cloud.save(handles);
-        else {
-          mine.handles = handles;
-          localStorage.setItem("demoHandles", JSON.stringify(handles));
-        }
+        await cloud.save(handles);
         dialog.close();
         render();
       };
@@ -260,19 +222,14 @@ window.onhashchange = () => {
   render();
   scrollTo(0, 0);
 };
-$("#login").onclick = () =>
-  cloud
-    ? cloud.logout()
-    : modal(
-        "<h2>Sign in</h2><p>Google and GitHub sign-in require Firebase setup. See README.md. You can explore My profile in demo mode.</p>",
-      );
-render();
-if (config)
-  import("./auth").then((m) =>
-    m.start(JSON.parse(config), modal, (api, uid, list) => {
-      cloud = api;
-      me = uid;
-      people = list;
-      render();
-    }),
-  );
+
+import { start } from "./auth";
+icons();
+start(config, (api, uid, list) => {
+  cloud = api;
+  me = uid;
+  people = list;
+  document.body.classList.remove("locked");
+  $("#login").onclick = api.logout;
+  render();
+});

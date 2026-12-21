@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
  match /members/{uid} {
- function member(){return request.auth != null && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
+ function member(){return request.auth != null && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
  function own(){return member() && uid == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() <= 128 && request.resource.data.get('handles',{}) is map && request.resource.data.get('handles',{}).size() <= 8;}
  allow read: if member();
  allow create: if own() && request.resource.data.keys().hasOnly(['name','handles']);
@@ -10,3 +10,4 @@ service cloud.firestore {
  }
  }
 }
+

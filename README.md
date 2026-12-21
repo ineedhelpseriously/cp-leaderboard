@@ -2,18 +2,18 @@
 
 Run npm ci on a new machine, then npm run dev -- --port 5178. Open http://localhost:5178. Run npm test with that server running and Chrome installed. npm run build writes dist.
 
-The default league uses generated names, problems, dates and scores. Only demo profile links persist locally. Compare by opening another coder and checking the unsolved filter. Periods include today and use UTC days.
+Signed-out visitors see only the login page. Sign-in stays disabled until Firebase is configured. Scores use UTC days.
 
 ## Connect a private league
 
 1. Create a Firebase web app and Firestore database. Publish firestore.rules from this folder in the Firestore rules editor before connecting clients.
-2. Enable Google and GitHub in Firebase Authentication. For GitHub, register the callback shown by Firebase in your GitHub OAuth app and put its ID and secret in Firebase's provider settings. Add localhost and your deployed hostname to authorized domains.
+2. Enable Email/Password, Google and GitHub in Firebase Authentication. For GitHub, register the callback shown by Firebase in your GitHub OAuth app and put its ID and secret in Firebase's provider settings. Add localhost and your deployed hostname to authorized domains.
 3. Create .env.local here with the web app configuration as single-line JSON, for example
 
     VITE_FIREBASE_CONFIG='{"apiKey":"REPLACE","authDomain":"PROJECT.firebaseapp.com","projectId":"PROJECT","appId":"REPLACE"}'
 
    Restart Vite or rebuild after changing this. Never put service account credentials or the GitHub secret in Vite.
-4. Each friend signs in once. The first league read will be denied until you add a document in the allowed collection with their Firebase Authentication UID as document ID and a field member set to true. Reload afterward. Delete the document to revoke access. All approved members share one league and see each other's names, handles and solve history. Signed-out visitors see only demo data.
+4. Each friend signs in once. The first league read will be denied until you add a document in the allowed collection with their Firebase Authentication UID as document ID and a field member set to true. Reload afterward. Delete the document to revoke access. All approved members share one league and see each other's names, handles and solve history. Email accounts must verify through the emailed link. A verified email is required for league access. Configure Firebase verification and reset templates under Authentication.
 
 ## Scores
 
@@ -30,3 +30,4 @@ Adventurer avatars by Lisa Wischofsky via DiceBear, CC BY 4.0 https://www.dicebe
 [Open Rankbyte](https://ineedhelpseriously.github.io/cp-leaderboard/)
 
 Pushes to main rebuild and publish dist through GitHub Actions. To activate Firebase, set the repository Actions variable VITE_FIREBASE_CONFIG to the public web app JSON described above, authorize ineedhelpseriously.github.io and rerun the workflow.
+

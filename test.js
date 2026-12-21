@@ -2,38 +2,34 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  let page = await browser.newPage(),
+  const page = await browser.newPage(),
     errors = [];
-  page.setDefaultTimeout(6000);
   page.on("pageerror", (e) => {
     errors.push(e);
-    console.log(e);
+    console.error(e);
   });
-  await page.goto("http://localhost:5178");
-  await page.waitForSelector(".mine");
-  console.log((await page.innerText("main")).slice(0, 250));
-  for (let width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 840 });
+  page.setDefaultTimeout(10000);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto((process.env.TEST_URL || "http://localhost:5178") + "#me");
+    await page.waitForSelector("#google");
+    assert(await page.isVisible("#github"));
+    assert(await page.isHidden("header"));
+    assert.equal(await page.locator("#rows").count(), 0);
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
-    await page.click('[data-time="7"]');
-    await page.fill(".tools input", "Aarav");
-    assert.equal(await page.locator("#rows button").count(), 1);
-    await page.click("#rows button");
-    await page.check("input[type=checkbox]");
-    await page.click('[data-go="me"]');
-    await page.click("#edit");
-    await page.click("#close");
-    await page.click('nav [data-go=""]');
-    await page.fill(".tools input", "");
-    await page.click("#guide");
-    await page.click("#close");
+    await page.click("#switch");
+    assert(await page.isVisible("#nickname"));
+    await page.click("#switch");
+    await page.click("#forgot");
+    assert(await page.isHidden("#password"));
+    await page.click("#switch");
   }
-  assert.equal(errors.length, 0);
+  assert.deepEqual(errors, []);
+  console.log("Desktop and mobile login checks passed.");
 } finally {
   await browser.close();
 }
-

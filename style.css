@@ -363,3 +363,161 @@ main > label {
     padding: 10px;
   }
 }
+.locked header {
+  display: none;
+}
+.locked main {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px 0;
+}
+.locked {
+  background:
+    radial-gradient(ellipse at 25% 50%, #102838, transparent 68%), #080e16;
+}
+.gate {
+  width: min(970px, 100%);
+  border: 1px solid #283645;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #101721;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  box-shadow: 0 24px 80px #0004;
+}
+.gate aside {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, #0d202e 20%, #17526a 78%, #42ab9b);
+  padding: 44px;
+}
+.gate h1 {
+  margin-top: 88px;
+  line-height: 1.08;
+  font-size: clamp(36px, 4vw, 54px);
+  letter-spacing: -2px;
+}
+.gate aside p {
+  color: #c2dbe2;
+}
+.gate aside span,
+#switch,
+#forgot {
+  color: #61eac0;
+}
+.gate canvas {
+  height: auto;
+  bottom: 0;
+  right: 0;
+  width: 160%;
+}
+.entry {
+  padding: 52px clamp(28px, 5vw, 62px);
+  min-height: 626px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.entry h2 {
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin: 0;
+}
+.entry p {
+  line-height: 1.55;
+  margin: 8px 0 22px;
+}
+.providers,
+.divide {
+  display: flex;
+  gap: 12px;
+}
+.entry button {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+.providers button,
+.entry input {
+  border: 1px solid #324050;
+  color: white;
+  background: #141f2d;
+}
+.providers button:hover {
+  background: #203041;
+}
+.divide {
+  align-items: center;
+  color: #98a8ba;
+  font-size: 12px;
+  margin-top: 21px;
+}
+.divide:before,
+.divide:after {
+  content: "";
+  height: 1px;
+  background: #293441;
+  flex: 1;
+}
+.entry label {
+  display: grid;
+  grid-template-columns: 100%;
+  font-size: 13px;
+  margin-top: 16px;
+}
+.entry input {
+  width: 100%;
+  padding: 13px;
+}
+.entry .sel {
+  margin: 20px 0 6px;
+}
+#forgot {
+  width: auto;
+  margin-left: auto;
+  padding: 8px 0;
+  font-size: 12px;
+  min-height: 0;
+}
+#forgot + .sel {
+  margin-top: 7px;
+}
+#notice {
+  margin: 8px 0 0;
+  color: #f2c78e;
+  font-size: 13px;
+}
+.entry :disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+@media (max-width: 760px) {
+  .gate {
+    display: block;
+    max-width: 480px;
+  }
+  .gate aside {
+    padding: 22px;
+    height: 112px;
+  }
+  .gate aside h1,
+  .gate aside p {
+    display: none;
+  }
+  .gate canvas {
+    width: 370px;
+    right: -50px;
+  }
+  .gate strong {
+    position: relative;
+    z-index: 1;
+  }
+  .entry {
+    min-height: 0;
+    padding: 26px 22px;
+  }
+  .entry h2 {
+    font-size: 26px;
+  }
+}
