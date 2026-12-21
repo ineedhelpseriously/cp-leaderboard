@@ -446,3 +446,120 @@ form .sel:hover {
     padding: 8px;
   }
 }
+#theme {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  width: 32px;
+  height: 32px;
+  margin-right: 6px;
+}
+#theme:hover {
+  background: var(--soft);
+  border-radius: 50%;
+}
+.locked #my {
+  display: none;
+}
+body {
+  max-width: 1200px;
+  width: calc(100% - 32px);
+  font-family: Verdana, Arial, sans-serif;
+}
+main {
+  max-width: 872px;
+  margin: auto;
+}
+table {
+  font:
+    13px/normal Verdana,
+    Arial,
+    sans-serif;
+}
+table col.rank {
+  width: 36.8px;
+}
+table col.number {
+  width: 37.2px;
+}
+table col.pts {
+  width: 43.86px;
+}
+table td,
+table th {
+  font: inherit;
+  padding: 5.2px;
+}
+table th {
+  font-weight: bold;
+  height: 26px;
+}
+table td {
+  height: 30.4px;
+}
+table td:nth-child(2) {
+  padding-left: 13px;
+}
+table td:not(:nth-child(2)) {
+  white-space: nowrap;
+  padding-inline: 1px;
+}
+table:has(.wide) col.number,
+table:has(.wide) col.pts {
+  width: 70px;
+}
+#providers section {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+#providers section > div:first-child {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#providers input {
+  width: 100%;
+  margin: 4px 0;
+}
+#providers button {
+  margin: 4px 12px 0 0;
+}
+#providers p {
+  margin: 6px 0;
+  font-size: 12px;
+}
+#providers p:empty {
+  display: none;
+}
+#providers code {
+  display: block;
+  user-select: all;
+  font-size: 15px;
+  color: var(--accent);
+}
+dialog:has(#providers) {
+  width: min(490px, 96%);
+  max-height: 85vh;
+}
+@media (max-width: 620px) {
+  body {
+    width: 96%;
+  }
+  .options {
+    font-size: 11px;
+  }
+  #theme {
+    margin: 0;
+  }
+  #login {
+    margin-left: 6px;
+    padding-left: 6px;
+  }
+  .brand {
+    font-size: 23px;
+  }
+  table td:nth-child(2) {
+    padding-left: 5.2px;
+  }
+}

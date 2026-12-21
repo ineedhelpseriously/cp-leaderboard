@@ -15,14 +15,13 @@ Signed-out visitors see only the login page. Sign-in stays disabled until Fireba
    Restart Vite or rebuild after changing this. Never put service account credentials or the GitHub secret in Vite.
 4. Each friend signs in once. The first league read will be denied until you add a document in the allowed collection with their Firebase Authentication UID as document ID and a field member set to true. Reload afterward. Delete the document to revoke access. All approved members share one league and see each other's names, handles and solve history. Email accounts must verify through the emailed link. A verified email is required for league access. Configure Firebase verification and reset templates under Authentication.
 
-## Scores
+## Profile verification
 
-Only trusted administrators can populate members/{uid}.solves. A fresh account starts empty. Links are unverified. Automatic platform ownership checking and ingestion are pending. For testing, use the Firestore console to add an array of maps to a member after first login. Example entry
+Use My profile → Link profiles, type a handle and select Get code. Put the temporary code in the named public field, save it on that site and select Verify. Leave it there until the check succeeds. A verified link can be refreshed or removed. Verification checks run on a five-minute GitHub Actions schedule, subject to runner delays. Queued requests expire after two hours.
 
-    {"platform":"Codeforces","title":"Watermelon","url":"https://codeforces.com/problemset/problem/4/A","rating":800,"date":20000}
+Only the worker can issue verified links. The PROFILE_WORKER repository secret holds the dedicated Firebase Authentication login. The UID in firestore.rules grants this account access to the verification queue, claims and member data, with member writes confined to verified records. It is not a league member. Keep credentials out of client variables and logs. The worker uses the public Firebase configuration in VITE_FIREBASE_CONFIG. Manual workflow dispatch also checks public provider availability with sample accounts, without adding them to the league.
 
-Use the UTC day number since 1970 for date and normalized rating in steps of 100 from 800 to 3500. The importer must keep one first acceptance per platform and problem URL. The provisional points table lives in main.js. Move histories to paginated collections before large imports.
-
+Codeforces uses unique rated accepted problems. AtCoder uses public AtCoder Problems submissions and estimated difficulty. GeeksforGeeks uses solved problems by difficulty. LeetCode provides all-time totals by difficulty and is excluded from date filters and per-problem comparison. CodeChef, HackerRank, HackerEarth and Topcoder currently support verification only. External public fields may change or be cached. Recheck with Refresh after solving new problems. Scores come from the latest successful import.
 
 ## Hosting
 

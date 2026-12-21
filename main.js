@@ -1,15 +1,17 @@
+import { manage } from "./link";
+import { counts, expand } from "./platforms";
 import "./style.css";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   dialog = $("dialog");
 function theme(mode) {
   document.documentElement.dataset.theme = mode;
-  $("#theme").textContent = mode === "dark" ? "Light theme" : "Dark theme";
+  const button = $("#theme");
+  button.title = mode === "dark" ? "Light theme" : "Dark theme";
+  button.setAttribute("aria-label", button.title);
+  button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${mode === "light" ? '<path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'}</svg>`;
 }
-theme(
-  localStorage.getItem("rankbyte-theme") ||
-    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
-);
+theme(localStorage.getItem("rankbyte-theme") === "dark" ? "dark" : "light");
 $("#theme").onclick = () => {
   const next =
     document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -44,13 +46,15 @@ let me,
   query = "";
 let cloud,
   config = import.meta.env.VITE_FIREBASE_CONFIG;
-const points = (s) => scales[(s.rating - 800) / 100] || 0,
+const solved = (a) => a.reduce((n, s) => n + (s.count ?? 1), 0);
+const points = (s) => (scales[(s.rating - 800) / 100] || 0) * (s.count ?? 1),
   total = (a) => a.reduce((n, s) => n + points(s), 0);
 function ranked() {
   let prev, rank;
   return people
     .map((p) => {
       let list = p.solves.filter((s) => !period || s.date > today - period);
+      if (!period) list.push(...p.summary);
       return { ...p, list, score: total(list) };
     })
     .sort((a, b) => b.score - a.score)
@@ -73,9 +77,9 @@ function rows() {
       .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
       .map(
         (p) =>
-          `<tr class="${p.id === me ? "mine" : ""}"><td>${p.rank}</td><td><button data-go="${esc(p.id)}">${esc(p.name)}</button>${p.id === me ? " <small>(you)</small>" : ""}</td><td>${fmt(p.list.length)}</td><td class="chart">${spark(p)}</td><td><b>${fmt(p.score)}</b></td></tr>`,
+          `<tr class="${p.id === me ? "mine" : ""}"><td>${p.rank}</td><td><button data-go="${esc(p.id)}">${esc(p.name)}</button>${p.id === me ? " <small>(you)</small>" : ""}</td><td>${fmt(solved(p.list))}</td><td class="${p.score >= 1000 || solved(p.list) >= 1000 ? "wide" : ""}"><b>${fmt(p.score)}</b></td></tr>`,
       )
-      .join("") || '<tr><td colspan="5">No matching friends</td></tr>';
+      .join("") || '<tr><td colspan="4">No matching friends</td></tr>';
 }
 function render() {
   if (!cloud || document.body.classList.contains("locked")) return;
@@ -93,7 +97,7 @@ function render() {
   }
   main.innerHTML = `<div class="title"><h1>Leaderboard</h1><span>Private league · ${people.length} coder${people.length === 1 ? "" : "s"} </span></div>
 <div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
-<table aria-label="League standings"><colgroup><col class="rank"><col><col class="number"><col class="chart"><col class="number"></colgroup><thead><tr><th>Rank</th><th>Coder</th><th>Solved</th><th class="chart">Last 14 days</th><th>Points</th></tr></thead><tbody id="rows"></tbody></table>`;
+<table aria-label="League standings"><colgroup><col class="rank"><col><col class="number"><col class="pts"></colgroup><thead><tr><th title="Rank" aria-label="Rank">#</th><th>Coder</th><th title="Solved" aria-label="Solved">AC</th><th title="Points" aria-label="Points">Pts</th></tr></thead><tbody id="rows"></tbody></table>`;
 
   rows();
   $(".tools input").oninput = (e) => {
@@ -105,19 +109,19 @@ function profile(p) {
   let mine = people.find((x) => x.id === me),
     key = (s) => s.platform + ":" + (s.url || s.title),
     done = new Set(mine?.solves.map(key));
-  main.innerHTML = `<button data-go="">← Leaderboard</button><section class="panel detail"><h2 class="person">${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${p.list.length} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
+  main.innerHTML = `<button data-go="">← Leaderboard</button><section class="panel detail"><h2 class="person">${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${solved(p.list)} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
     bases,
   )
     .map((k) => {
       let a = p.list.filter((s) => s.platform === k),
         h = p.handles[k];
       return a.length || h
-        ? `<div>${k}<p>${a.length} solved · ${total(a)} pts</p>${h ? `<a target="_blank" rel="noopener" href="${bases[k] + encodeURIComponent(h)}">${esc(h)} ↗</a>` : ""}</div>`
+        ? `<div>${k}<p>${solved(a)} solved · ${total(a)} pts</p>${h ? `<a target="_blank" rel="noopener" href="${bases[k] + encodeURIComponent(h)}">${esc(h)} ↗</a>` : ""}</div>`
         : "";
     })
     .join(
       "",
-    )}</div>${p.id === me ? '<button id="edit">＋ Link profiles</button>' : ""}<p>Profile links are self-reported.</p></section><h2>Solved problems</h2><select><option value="">All platforms</option>${Object.keys(
+    )}</div>${p.id === me ? '<button id="edit">＋ Link profiles</button>' : ""}<p>Verified accounts · LeetCode totals apply to all time only.</p><p class="chart">Last 14 days ${spark(p)}</p></section><h2>Solved problems</h2><select><option value="">All platforms</option>${Object.keys(
     bases,
   )
     .map((k) => `<option>${k}</option>`)
@@ -129,14 +133,14 @@ function profile(p) {
       .filter(
         (s) =>
           (!$("select").value || s.platform === $("select").value) &&
-          (!$("input:checked") || !done.has(key(s))),
+          (!$("input:checked") || (s.count == null && !done.has(key(s)))),
       )
       .sort((a, b) => b.date - a.date);
     $("#history").innerHTML =
       a
         .map(
           (s) =>
-            `<div class="problem"><span>${s.url?.startsWith("https://") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)} ↗</a>` : esc(s.title)}<p>${esc(s.platform)} · ${new Date(s.date * day).toISOString().slice(0, 10)}</p></span> ${s.rating} equivalent <b>+${points(s)}</b></div>`,
+            `<div class="problem"><span>${s.count != null ? s.count + " " + s.difficulty + " solves" : s.url?.startsWith("https://") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)} ↗</a>` : esc(s.title)}<p>${esc(s.platform)} · ${s.count != null ? "All time" : new Date(s.date * day).toISOString().slice(0, 10)}</p></span> ${s.rating} equivalent <b>+${points(s)}</b></div>`,
         )
         .join("") || "<p>No matching solves</p>";
   }
@@ -144,31 +148,7 @@ function profile(p) {
   $("select").onchange = history;
   if ($("input")) $("input").onchange = history;
   if ($("#edit"))
-    $("#edit").onclick = () => {
-      modal(
-        `<h2>Link profiles</h2><p>Links alone do not award points.</p><form>${Object.keys(
-          bases,
-        )
-          .map(
-            (k) =>
-              `<label>${k}<input name="${k}" maxlength="60" placeholder="Username" value="${esc(p.handles[k] || "")}"></label>`,
-          )
-          .join("")}<button class="sel">Save links</button></form>`,
-      );
-      $("form").onsubmit = async (e) => {
-        e.preventDefault();
-        let handles = Object.fromEntries(new FormData(e.target));
-        try {
-          await cloud.save(handles);
-        } catch {
-          $("article p").textContent =
-            "Unable to save links. Check your connection and retry.";
-          return;
-        }
-        dialog.close();
-        render();
-      };
-    };
+    $("#edit").onclick = () => manage(cloud.db, me, p.verified, modal);
 }
 function modal(html) {
   $("article").innerHTML = html;
@@ -177,7 +157,7 @@ function modal(html) {
 $("#close").onclick = () => dialog.close();
 $("#guide").onclick = () =>
   modal(
-    `<h2>Progressive scoring</h2><p>One award per unique solved problem per platform. LeetCode Easy, Medium and Hard count as 900, 1400 and 2300. Other platforms need normalized ratings.</p>${scales.map((n, i) => `<div class="problem">${800 + 100 * i} <b>${n} pts</b></div>`).join("")}`,
+    `<h2>Progressive scoring</h2><p>One award per unique solved problem per platform. LeetCode Easy, Medium and Hard count as 900, 1400 and 2300. Codeforces uses published ratings. AtCoder uses estimated difficulty rounded down to hundreds plus 800, capped at 3500. GeeksforGeeks School and Basic earn 1 point. Easy, Medium and Hard use the LeetCode scale. Unrated problems are excluded.</p>${scales.map((n, i) => `<div class="problem">${800 + 100 * i} <b>${n} pts</b></div>`).join("")}`,
   );
 document.onclick = (e) => {
   let d = e.target.closest("button")?.dataset;
@@ -201,7 +181,29 @@ import { start } from "./auth";
 start(config, (api, uid, list) => {
   cloud = api;
   me = uid;
-  people = list;
+  people = list.map((x) => {
+    let verified = x.verified || {},
+      handles = {},
+      imported = [];
+    for (let [platform, v] of Object.entries(verified)) {
+      handles[platform] = v.handle;
+      imported.push(...expand(platform, v));
+    }
+    return {
+      ...x,
+      verified,
+      handles,
+      solves: [
+        ...new Map(
+          [...x.solves, ...imported].map((s) => [
+            s.platform + ":" + (s.url || s.title),
+            s,
+          ]),
+        ).values(),
+      ],
+      summary: counts(verified.LeetCode),
+    };
+  });
   document.body.classList.remove("locked");
   $("#login").onclick = api.logout;
   render();

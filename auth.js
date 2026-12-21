@@ -238,7 +238,7 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
           update(
             {
               logout,
-              save: (handles) => setDoc(ref, { handles }, { merge: true }),
+              db,
             },
             user.uid,
             snap.docs.map((d) => ({

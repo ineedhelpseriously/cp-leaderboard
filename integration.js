@@ -1,3 +1,14 @@
+import { initializeApp, deleteApp } from "firebase/app";
+import {
+  getFirestore,
+  connectFirestoreEmulator,
+  getDocs,
+  collection,
+  query,
+  where,
+} from "firebase/firestore";
+import { processJob } from "./worker.js";
+import { cfRows } from "./providers.js";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -189,7 +200,58 @@ try {
   await click("[data-go=me]");
   await click("#edit");
   await page.fill("input[name=Codeforces]", "Example");
-  await click("form .sel");
+  const app = initializeApp({ projectId });
+  const worker = getFirestore(app);
+  connectFirestoreEmulator(worker, "127.0.0.1", 8181, {
+    mockUserToken: { sub: "8zMY06pRCURfWo2NCCNJuRzJifH3" },
+  });
+  try {
+    const section = page.locator("#providers section").first();
+    async function verify(correct) {
+      await section.getByText("Get code").click();
+      const proof = await section.locator("code").innerText();
+      await section.getByText("Verify", { exact: true }).click();
+      await section.getByText("Cancel").waitFor();
+      const jobs = await getDocs(
+        query(collection(worker, "jobs"), where("state", "==", "queued")),
+      );
+      assert.equal(jobs.size, 1);
+      const sub = {
+        verdict: "OK",
+        creationTimeSeconds: Date.now() / 1000,
+        problem: { name: "Sample", index: "A", contestId: 100, rating: 1400 },
+      };
+      await processJob(
+        worker,
+        jobs.docs[0],
+        async () => (correct ? proof : "Wrong"),
+        async () => [
+          ...cfRows([sub, sub, { ...sub, verdict: "WRONG_ANSWER" }]).values(),
+        ],
+      );
+    }
+    await verify(false);
+    await section.getByText(/Code not found/).waitFor();
+    assert.equal(await page.locator(".stack a").count(), 0);
+    await verify(true);
+    await section.getByText(/Complete/).waitFor();
+    await click("#close");
+    await wait(".stack a");
+    assert.match(await text("h3"), /10 pts/);
+    assert.equal(
+      await write(
+        member,
+        { name, verified: { mapValue: { fields: { fake: name } } } },
+        token,
+      ),
+      403,
+    );
+    console.log(
+      "Ownership, duplicate solves, score refresh and forged link rejection passed",
+    );
+  } finally {
+    await deleteApp(app);
+  }
   await wait(".stack a");
   await page.reload();
   await wait(".stack a");

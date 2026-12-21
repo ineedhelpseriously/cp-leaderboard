@@ -26,3 +26,5 @@ jobs:
         env:
           VITE_FIREBASE_CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
           PROFILE_WORKER: ${{ secrets.PROFILE_WORKER }}
+      - if: github.event_name == 'workflow_dispatch'
+        run: node provider-check.js
