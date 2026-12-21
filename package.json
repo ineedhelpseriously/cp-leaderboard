@@ -1,0 +1,27 @@
+{
+  "name": "cp-ranking",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.js",
+    "dev": "vite --port 5178",
+    "build": "vite build --base=./"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@dicebear/adventurer": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "firebase": "^13.5.1",
+    "lucide": "^1.94.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.4"
+  }
+}
