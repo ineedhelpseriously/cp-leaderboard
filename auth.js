@@ -22,7 +22,7 @@ import {
   collection,
 } from "firebase/firestore";
 import { siGoogle, siGithub } from "simple-icons";
-import { draw } from "./peak";
+
 const $ = (s) => document.querySelector(s);
 const provider = (icon) =>
   `<button type="button" id="${icon.slug}"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="${icon.path}"/></svg>${icon.title}</button>`;
@@ -121,7 +121,7 @@ export function start(config, update) {
       loading: "Checking your session.",
     };
     $("main").innerHTML =
-      `<section class="gate"><aside><strong>${$("header strong").innerHTML}</strong><h1>Climb the<br>leaderboard<span>.</span></h1><p>One score across your coding platforms.</p><canvas width="300" height="90"></canvas></aside><div class="entry"><h2>${titles[mode]}</h2><p>${sub[mode]}</p>
+      `<section class="gate"><div class="entry"><h2>${titles[mode]}</h2><p>${sub[mode]}</p>
 ${entry ? `<div class="providers">${provider(siGoogle)}${provider(siGithub)}</div><div class="divide">or use email</div>` : ""}
 ${
   entry || reset
@@ -137,7 +137,7 @@ ${verify ? '<button class="sel" id="check">I’ve verified my email</button><but
 ${access || mode === "offline" ? '<button class="sel" id="retry">Try again</button>' : ""}
 ${access || verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
 <p id="notice" role="status"></p></div></section>`;
-    draw();
+
     if (!auth && mode !== "loading") {
       message(
         "Sign-in is unavailable until the league owner connects Firebase.",

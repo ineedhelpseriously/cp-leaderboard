@@ -23,7 +23,6 @@ Only trusted administrators can populate members/{uid}.solves. A fresh account s
 
 Use the UTC day number since 1970 for date and normalized rating in steps of 100 from 800 to 3500. The importer must keep one first acceptance per platform and problem URL. The provisional points table lives in main.js. Move histories to paginated collections before large imports.
 
-Adventurer avatars by Lisa Wischofsky via DiceBear, CC BY 4.0 https://www.dicebear.com/styles/adventurer/
 
 ## Hosting
 

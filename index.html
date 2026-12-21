@@ -5,17 +5,18 @@
     content="width=device-width, initial-scale=1"
   /><title>Rankbyte · Friends leaderboard</title>
   <body class="locked">
-    <header>
-      <div>
-        <strong><i data-lucide="square-terminal"></i>Rankbyte</strong>
-        <nav>
-          <button data-go="" class="active">
-            <i data-lucide="trophy"></i>Leaderboard</button
-          ><button data-go="me"><i data-lucide="user"></i>My profile</button
-          ><button id="guide"><i data-lucide="book-open"></i>Scoring</button>
-        </nav>
-        <button id="login"></button>
+    <div class="mast">
+      <a href="#" class="brand">Rank<span>byte</span></a>
+      <div class="options">
+        <button id="theme"></button><button id="login">Sign out</button>
       </div>
+    </div>
+    <header>
+      <nav>
+        <button data-go="">Leaderboard</button
+        ><button data-go="me">My profile</button
+        ><button id="guide">Scoring</button>
+      </nav>
     </header>
     <main></main>
     <dialog>
@@ -25,4 +26,3 @@
     <script type="module" src="/main.js"></script>
   </body>
 </html>
-

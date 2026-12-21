@@ -14,6 +14,14 @@ try {
     await page.goto((process.env.TEST_URL || "http://localhost:5178") + "#me");
     await page.waitForSelector("#google");
     assert(await page.isVisible("#github"));
+    const theme = () => page.getAttribute("html", "data-theme");
+    const before = await theme();
+    await page.click("#theme");
+    assert.notEqual(await theme(), before);
+    const after = await theme();
+    await page.reload();
+    await page.waitForSelector("#google");
+    assert.equal(await theme(), after);
     assert(await page.isHidden("header"));
     assert.equal(await page.locator("#rows").count(), 0);
     assert(

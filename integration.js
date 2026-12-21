@@ -138,6 +138,33 @@ try {
     200,
   );
   await wait("#rows [data-go=other]");
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (let i = 0; i < 2; i++) {
+      await click("#theme");
+      assert(
+        await page.evaluate(() => {
+          const rect = (e) => e.getBoundingClientRect();
+          const headers = Array.from(document.querySelectorAll("th"));
+          return (
+            document.documentElement.scrollWidth <= innerWidth &&
+            Array.from(document.querySelectorAll("tbody tr")).every((row) =>
+              headers.every((h, i) => {
+                const a = rect(h),
+                  b = rect(row.cells[i]);
+                return (
+                  Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 1 &&
+                  getComputedStyle(row.cells[i]).textAlign === "center"
+                );
+              }),
+            )
+          );
+        }),
+      );
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 820 });
+  console.log("Theme and table alignment passed");
   for (const [n, expected] of [
     [0, 55],
     [30, 10],
@@ -145,7 +172,10 @@ try {
     [0, 55],
   ]) {
     await click('[data-time="' + n + '"]');
-    assert.equal(await text("#rows [data-go=other] b"), String(expected));
+    assert.equal(
+      await text("#rows tr:has([data-go=other]) b"),
+      String(expected),
+    );
   }
   await page.fill(".tools input", "Rival");
   assert.equal(await page.locator("#rows button").count(), 1);

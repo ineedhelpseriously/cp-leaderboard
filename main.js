@@ -1,43 +1,21 @@
-import "@fontsource-variable/manrope";
 import "./style.css";
-import { createAvatar } from "@dicebear/core";
-import * as style from "@dicebear/adventurer";
-import {
-  createIcons,
-  SquareTerminal,
-  Trophy,
-  User,
-  BookOpen,
-  Search,
-  ChevronRight,
-  Flame,
-  Medal,
-  ArrowLeft,
-  LogIn,
-  Link,
-  Users,
-} from "lucide";
-import { draw } from "./peak";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
-  dialog = $("dialog"),
-  icons = () =>
-    createIcons({
-      icons: {
-        SquareTerminal,
-        Trophy,
-        User,
-        BookOpen,
-        Search,
-        ChevronRight,
-        Flame,
-        Medal,
-        ArrowLeft,
-        LogIn,
-        Link,
-        Users,
-      },
-    });
+  dialog = $("dialog");
+function theme(mode) {
+  document.documentElement.dataset.theme = mode;
+  $("#theme").textContent = mode === "dark" ? "Light theme" : "Dark theme";
+}
+theme(
+  localStorage.getItem("rankbyte-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
+);
+$("#theme").onclick = () => {
+  const next =
+    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  theme(next);
+  localStorage.setItem("rankbyte-theme", next);
+};
 const esc = (s) =>
   String(s)
     .replaceAll("&", "&amp;")
@@ -82,22 +60,12 @@ function ranked() {
       return { ...p, rank };
     });
 }
-function avatar(p) {
-  return createAvatar(style, {
-    seed: p.name,
-    backgroundColor: [
-      ["bfaaff", "ffcf9e", "8ed7db", "ffc4dd", "9fc4ff"][
-        people.findIndex((x) => x.id === p.id) % 5
-      ],
-    ],
-  }).toString();
-}
 function spark(p) {
   let data = Array.from({ length: 14 }, (_, i) =>
       total(p.solves.filter((s) => today - s.date === 13 - i)),
     ),
     max = Math.max(1, ...data);
-  return `<svg viewBox="0 0 106 32" width="106" aria-label="Daily points: ${data.join(", ")}"><polyline points="${data.map((n, i) => i * 8 + "," + (29 - (n / max) * 25)).join(" ")}" fill="none" stroke="#58dec2" stroke-linejoin="round" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 106 32" width="106" aria-label="Daily points: ${data.join(", ")}"><polyline points="${data.map((n, i) => i * 8 + "," + (29 - (n / max) * 25)).join(" ")}" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/></svg>`;
 }
 function rows() {
   $("#rows").innerHTML =
@@ -105,18 +73,14 @@ function rows() {
       .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
       .map(
         (p) =>
-          `<button class="row ${p.id === me ? "mine" : ""}" data-go="${p.id}"><span class="rank r${p.rank}">${p.rank <= 3 ? '<i data-lucide="medal"></i>' : ""}${p.rank}</span><span class="person">${avatar(p)}${esc(p.name)} ${p.id === me ? "<small>You</small>" : ""}</span><span>${fmt(p.list.length)}</span><span class="chart">${spark(p)}</span><b>${fmt(p.score)}</b><i data-lucide="chevron-right"></i></button>`,
+          `<tr class="${p.id === me ? "mine" : ""}"><td>${p.rank}</td><td><button data-go="${esc(p.id)}">${esc(p.name)}</button>${p.id === me ? " <small>(you)</small>" : ""}</td><td>${fmt(p.list.length)}</td><td class="chart">${spark(p)}</td><td><b>${fmt(p.score)}</b></td></tr>`,
       )
-      .join("") || "<p>No matching friends</p>";
-  icons();
+      .join("") || '<tr><td colspan="5">No matching friends</td></tr>';
 }
 function render() {
   if (!cloud || document.body.classList.contains("locked")) return;
   let id = location.hash.slice(1),
     p = ranked().find((x) => x.id === (id === "me" ? me : id));
-  $("#login").innerHTML = cloud
-    ? "Sign out"
-    : '<i data-lucide="log-in"></i> Sign in';
   document
     .querySelectorAll("nav [data-go]")
     .forEach((b) =>
@@ -124,15 +88,15 @@ function render() {
     );
   if (p) {
     profile(p);
-    icons();
+
     return;
   }
-  main.innerHTML = `<section class="hero"><canvas width="300" height="90"></canvas><div><small><i data-lucide="users"></i> FRIENDS LEAGUE</small><h1>Leaderboard</h1>${people.length} coder${people.length === 1 ? "" : "s"} &nbsp; · &nbsp; Private league</div></section>
-<div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><i data-lucide="search"></i><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
-<section class="panel"><div class="row head"><span>Rank</span><span>Coder</span><span>Solved</span><span class="chart">Last 14 days</span><span>Points</span></div><div id="rows"></div></section>`;
-  draw();
+  main.innerHTML = `<div class="title"><h1>Leaderboard</h1><span>Private league · ${people.length} coder${people.length === 1 ? "" : "s"} </span></div>
+<div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
+<table aria-label="League standings"><colgroup><col class="rank"><col><col class="number"><col class="chart"><col class="number"></colgroup><thead><tr><th>Rank</th><th>Coder</th><th>Solved</th><th class="chart">Last 14 days</th><th>Points</th></tr></thead><tbody id="rows"></tbody></table>`;
+
   rows();
-  $("input").oninput = (e) => {
+  $(".tools input").oninput = (e) => {
     query = e.target.value;
     rows();
   };
@@ -141,7 +105,7 @@ function profile(p) {
   let mine = people.find((x) => x.id === me),
     key = (s) => s.platform + ":" + (s.url || s.title),
     done = new Set(mine?.solves.map(key));
-  main.innerHTML = `<button data-go=""><i data-lucide="arrow-left"></i> Leaderboard</button><section class="panel detail"><h2 class="person">${avatar(p)}${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${p.list.length} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
+  main.innerHTML = `<button data-go="">← Leaderboard</button><section class="panel detail"><h2 class="person">${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${p.list.length} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
     bases,
   )
     .map((k) => {
@@ -217,7 +181,10 @@ $("#guide").onclick = () =>
   );
 document.onclick = (e) => {
   let d = e.target.closest("button")?.dataset;
-  if (!d) return;
+  if (!d) {
+    e.target.closest("#rows tr")?.querySelector("button")?.click();
+    return;
+  }
   if ("go" in d) location.hash = d.go;
   if ("time" in d) {
     period = +d.time;
@@ -230,7 +197,7 @@ window.onhashchange = () => {
 };
 
 import { start } from "./auth";
-icons();
+
 start(config, (api, uid, list) => {
   cloud = api;
   me = uid;
