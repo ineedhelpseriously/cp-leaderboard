@@ -98,8 +98,8 @@ function render() {
     return;
   }
   main.innerHTML = `<div class="title"><h1>Leaderboard</h1><span>League · ${people.length} coder${people.length === 1 ? "" : "s"} </span></div>
-<div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
-<table aria-label="League standings"><colgroup><col class="rank"><col><col class="number"><col class="pts"></colgroup><thead><tr><th title="Rank" aria-label="Rank">#</th><th>Coder</th><th title="Solved" aria-label="Solved">AC</th><th title="Points" aria-label="Points">Pts</th></tr></thead><tbody id="rows"></tbody></table>`;
+<div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><input placeholder="Search aliases" aria-label="Search aliases" value="${esc(query)}"></label></div>
+<table aria-label="League standings"><colgroup><col class="rank"><col><col class="number"><col class="pts"></colgroup><thead><tr><th title="Rank" aria-label="Rank">#</th><th>Alias</th><th title="Solved" aria-label="Solved">AC</th><th title="Points" aria-label="Points">Pts</th></tr></thead><tbody id="rows"></tbody></table>`;
 
   rows();
   $(".tools input").oninput = (e) => {
@@ -111,7 +111,7 @@ function profile(p) {
   let mine = people.find((x) => x.id === me),
     key = (s) => s.platform + ":" + (s.url || s.title),
     done = new Set(mine?.solves.map(key));
-  main.innerHTML = `<button data-go="">← Leaderboard</button><section class="panel detail"><h2 class="person">${esc(p.name)}</h2><h3>#${p.rank} &nbsp; · &nbsp; ${solved(p.list)} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
+  main.innerHTML = `<button data-go="">← Leaderboard</button><section class="panel detail"><h2 class="person">${esc(p.name)}</h2>${p.firstName && p.lastName ? `<small class="full-name">${esc(p.firstName)} ${esc(p.lastName)}</small>` : ""}<h3>#${p.rank} &nbsp; · &nbsp; ${solved(p.list)} solved &nbsp; · &nbsp; <b>${fmt(p.score)} pts</b></h3><p>${period ? "Last " + period + " days" : "All time"} · League statistics</p><div class="stack">${Object.keys(
     bases,
   )
     .map((k) => {

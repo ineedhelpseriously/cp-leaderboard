@@ -624,3 +624,21 @@ table tr > :last-child {
   display: block;
   margin: 4px 0;
 }
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.names label {
+  margin-bottom: 0;
+}
+.full-name {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+#nameHint {
+  display: block;
+  line-height: 1.4;
+}

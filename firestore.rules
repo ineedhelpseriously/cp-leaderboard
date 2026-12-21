@@ -4,10 +4,14 @@ service cloud.firestore {
   function worker(){return request.auth != null && request.auth.uid == 'CCN8Pam76tgpl0J3zsGrWRDoYGx2';}
   function member(){return request.auth != null && request.auth.token.email_verified == true;}
   match /members/{uid} {
-   function own(){return member() && uid == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() <= 128;}
+   function valid(value){return value is string && value.size() <= 50 && value.matches('.*\\S.*');}
+   function own(){
+    let data = request.resource.data;
+    return member() && uid == request.auth.uid && valid(data.name) && valid(data.firstName) && valid(data.lastName);
+   }
    allow read: if member() || worker();
-   allow create: if own() && request.resource.data.keys().hasOnly(['name']);
-   allow update: if (own() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])) || (worker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']));
+   allow create: if own() && request.resource.data.keys().hasOnly(['name','firstName','lastName']);
+   allow update: if (own() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','firstName','lastName'])) || (worker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']));
   }
   match /claims/{id} {allow read, write: if worker();}
  }

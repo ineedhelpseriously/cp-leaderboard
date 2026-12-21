@@ -11,11 +11,11 @@ import {
   signInWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
-  updateProfile,
 } from "firebase/auth";
 import {
   connectFirestoreEmulator,
   getFirestore,
+  getDocFromServer,
   doc,
   setDoc,
   onSnapshot,
@@ -26,6 +26,18 @@ import { siGoogle, siGithub } from "simple-icons";
 const $ = (s) => document.querySelector(s);
 const provider = (icon) =>
   `<button type="button" id="${icon.slug}"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="${icon.path}"/></svg>${icon.title}</button>`;
+const nameFields = `<div class="names">
+<label>First name<input id="firstName" autocomplete="given-name" required maxlength="50" pattern=".*\\S.*"></label>
+<label>Last name<input id="lastName" autocomplete="family-name" required maxlength="50" pattern=".*\\S.*"></label></div>
+<label>Alias<input id="nickname" autocomplete="nickname" required maxlength="50" pattern=".*\\S.*" aria-describedby="nameHint"></label>
+<small id="nameHint">Your alias appears on the leaderboard. Other members can see your full name on your profile.</small>`;
+function readNames() {
+  return {
+    name: $("#nickname").value.trim(),
+    firstName: $("#firstName").value.trim(),
+    lastName: $("#lastName").value.trim(),
+  };
+}
 export function start(config, update) {
   let auth,
     db,
@@ -113,10 +125,12 @@ export function start(config, update) {
     document.querySelector("dialog").close();
     document.body.classList.add("locked");
     let signup = mode === "signup",
+      setup = mode === "setup",
       reset = mode === "reset",
       verify = mode === "verify",
       entry = signup || mode === "login";
     let titles = {
+      setup: "Set up your profile",
       login: "Welcome back",
       signup: "Create your account",
       reset: "Reset password",
@@ -125,6 +139,7 @@ export function start(config, update) {
       loading: "Connecting…",
     };
     let sub = {
+      setup: "Choose how you appear to other members.",
       login: "Sign in to see your friends’ rankings.",
       signup: "Use a provider or verify your email to join.",
       reset: "Enter your email to request a reset link.",
@@ -138,7 +153,7 @@ export function start(config, update) {
 ${entry ? `<div class="providers">${provider(siGoogle)}${provider(siGithub)}</div><div class="divide">or use email</div>` : ""}
 ${
   entry || reset
-    ? `<form id="account">${signup ? '<label>Display name<input required maxlength="50" autocomplete="nickname" id="nickname" pattern=".*\\S.*"></label>' : ""}
+    ? `<form id="account">${signup ? nameFields : ""}
 <label>Email address<input required type="email" autocomplete="email" id="email" placeholder="you@example.com"></label>
 ${reset ? "" : `<label>Password<input type="password" id="password" required minlength="${signup ? 8 : 1}" autocomplete="${signup ? "new" : "current"}-password" placeholder="${signup ? "At least 8 characters" : "Your password"}"></label>`}
 ${mode === "login" ? '<button type="button" id="forgot">Forgot password?</button>' : ""}
@@ -146,9 +161,10 @@ ${mode === "login" ? '<button type="button" id="forgot">Forgot password?</button
 <button id="switch">${mode === "login" ? "New here? Create an account" : "Back to sign in"}</button>`
     : ""
 }
+${setup ? `<form id="setup">${nameFields}<button class="sel">Save profile</button></form>` : ""}
 ${verify ? '<button class="sel" id="check">I’ve verified my email</button><button id="resend">Resend verification link</button>' : ""}
 ${mode === "offline" ? '<button class="sel" id="retry">Try again</button>' : ""}
-${verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
+${setup || verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
 <p id="notice" role="status"></p></div></section>`;
 
     if (previousEmail && $("#email")) $("#email").value = previousEmail;
@@ -195,14 +211,13 @@ ${verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign o
             await enter(user, true);
             return;
           }
+          const names = readNames();
           let { user } = await createUserWithEmailAndPassword(
             auth,
             email,
             pass,
           );
-          await updateProfile(user, {
-            displayName: $("#nickname").value.trim(),
-          });
+          sessionStorage.setItem("signup:" + user.uid, JSON.stringify(names));
           screen("verify");
           await sendLink(user);
         } finally {
@@ -225,7 +240,7 @@ ${verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign o
       await enter(u);
     });
   }
-  async function enter(user, signedIn = false) {
+  async function enter(user, signedIn = false, names) {
     cancel();
     const epoch = generation;
     if (!user) return screen("login");
@@ -252,7 +267,20 @@ ${verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign o
       error(e);
     };
     try {
-      await setDoc(ref, { name: user.displayName || "Coder" }, { merge: true });
+      const draftKey = "signup:" + user.uid;
+      const current = (await getDocFromServer(ref)).data();
+      if (epoch !== generation) return;
+      if (!current?.firstName || !current?.lastName || !current?.name) {
+        const profile = names || JSON.parse(sessionStorage.getItem(draftKey));
+        if (!profile) {
+          screen("setup");
+          $("#nickname").value = current?.name || "";
+          bind("#setup", () => enter(user, false, readNames()), "onsubmit");
+          return;
+        }
+        await setDoc(ref, profile, { merge: true });
+      }
+      sessionStorage.removeItem(draftKey);
       if (epoch !== generation) return;
       unsubscribe = onSnapshot(
         collection(db, "members"),

@@ -71,6 +71,8 @@ const click = (s) => page.click(s),
 try {
   await page.goto("http://127.0.0.1:5196");
   await click("#switch");
+  await page.fill("#firstName", "Ada");
+  await page.fill("#lastName", "Lovelace");
   await page.fill("#nickname", "Tester");
   await page.fill("#email", email);
   await page.fill("#password", password);
@@ -103,8 +105,13 @@ try {
     post("signInWithPassword", { email, password, returnSecureToken: true });
   let { localId, idToken } = await signin();
   const name = { stringValue: "Tester" },
+    identity = {
+      name,
+      firstName: { stringValue: "Ada" },
+      lastName: { stringValue: "Lovelace" },
+    },
     member = "members/" + localId;
-  assert.equal(await write(member, { name }, idToken), 403);
+  assert.equal(await write(member, identity, idToken), 403);
   await post("update", { oobCode: links.at(-1).oobCode });
   await click("#check");
   await wait(".mine");
@@ -113,12 +120,12 @@ try {
   assert.equal(
     await write(
       member,
-      { name, solves: { arrayValue: { values: [] } } },
+      { ...identity, solves: { arrayValue: { values: [] } } },
       token,
     ),
     403,
   );
-  assert.equal(await write("members/other", { name }, token), 403);
+  assert.equal(await write("members/other", identity, token), 403);
   assert.equal((await fetch(db + member)).status, 403);
   const solve = (title, days, rating) => ({
     mapValue: {
@@ -136,12 +143,17 @@ try {
     b = solve("B".repeat(80), 14, 1400),
     c = solve("C", 50, 2300);
   assert.equal(
-    await write(member, { name, solves: { arrayValue: { values: [a] } } }),
+    await write(member, {
+      ...identity,
+      solves: { arrayValue: { values: [a] } },
+    }),
     200,
   );
   assert.equal(
     await write("members/other", {
       name: { stringValue: "Rival" },
+      firstName: { stringValue: "Grace" },
+      lastName: { stringValue: "Hopper" },
       solves: { arrayValue: { values: [a, b, c] } },
     }),
     200,
@@ -198,10 +210,13 @@ try {
       String(expected),
     );
   }
+  assert(!(await text("#rows")).includes("Grace"));
   await page.fill(".tools input", "Rival");
   assert.equal(await page.locator("#rows button").count(), 1);
   await click("#rows button");
   await wait("#history");
+  assert.equal(await text(".person"), "Rival");
+  assert.equal(await text(".full-name"), "Grace Hopper");
   assert.equal(await page.locator("#history .solve").count(), 3);
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -298,7 +313,7 @@ try {
     assert.equal(
       await write(
         member,
-        { name, verified: { mapValue: { fields: { fake: name } } } },
+        { ...identity, verified: { mapValue: { fields: { fake: name } } } },
         token,
       ),
       403,
@@ -357,6 +372,22 @@ try {
   await page.fill("#password", password + "2");
   await click("#account .sel");
   await wait("#edit");
+  assert.equal(await text(".person"), "Tester");
+  assert.equal(await text(".full-name"), "Ada Lovelace");
+  // A verified account without a signup draft uses the shared profile setup.
+  assert.equal(await write(member, { name }), 200);
+  await page.reload();
+  await wait("#setup");
+  await page.fill("#firstName", "Ada");
+  await page.fill("#lastName", "Lovelace");
+  await page.fill("#nickname", "  Analyst  ");
+  await click("#setup .sel");
+  await wait("#edit");
+  await page.reload();
+  await wait("#edit");
+  assert.equal(await text(".person"), "Analyst");
+  assert.equal(await text(".full-name"), "Ada Lovelace");
+  console.log("First-time profile setup and saved alias passed");
   assert.deepEqual(errors, []);
   console.log("Sign out, password reset, sign in passed");
 } catch (e) {

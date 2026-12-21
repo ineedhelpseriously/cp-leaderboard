@@ -33,7 +33,14 @@ try {
       ),
     );
     await page.click("#switch");
-    assert(await page.isVisible("#nickname"));
+    for (const field of ["firstName", "lastName", "nickname"]) {
+      assert(await page.isVisible("#" + field));
+    }
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     await page.click("#switch");
     await page.click("#forgot");
     assert(await page.isHidden("#password"));
