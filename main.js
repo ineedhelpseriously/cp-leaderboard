@@ -155,6 +155,23 @@ function modal(html) {
   dialog.showModal();
 }
 $("#close").onclick = () => dialog.close();
+// Older browsers lack native light dismissal. Ignore padding and drags from inside.
+if (!("closedBy" in dialog)) {
+  let startedOutside = false;
+  function onBackdrop(event) {
+    if (event.target !== dialog) return false;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    return x < left || x >= right || y < top || y >= bottom;
+  }
+  dialog.onpointerdown = (event) => {
+    startedOutside = onBackdrop(event);
+  };
+  dialog.onclick = (event) => {
+    if (startedOutside && onBackdrop(event)) dialog.close();
+    startedOutside = false;
+  };
+}
 $("#guide").onclick = () =>
   modal(
     `<h2>Progressive scoring</h2><p>One award per unique solved problem per platform. LeetCode Easy, Medium and Hard count as 900, 1400 and 2300. Codeforces uses published ratings. AtCoder uses estimated difficulty rounded down to hundreds plus 800, capped at 3500. GeeksforGeeks School and Basic earn 1 point. Easy, Medium and Hard use the LeetCode scale. Unrated problems are excluded.</p>${scales.map((n, i) => `<div class="problem">${800 + 100 * i} <b>${n} pts</b></div>`).join("")}`,

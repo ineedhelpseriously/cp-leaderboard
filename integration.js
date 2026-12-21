@@ -295,6 +295,18 @@ try {
   assert.match(await page.getAttribute(".stack a", "href"), /Example$/);
   await click("#guide");
   await wait("dialog .problem");
+  await click("dialog h2");
+  assert(await page.isVisible("dialog"));
+  await page.mouse.click(4, 200);
+  assert(await page.isHidden("dialog"));
+  await click("#edit");
+  await wait("#providers");
+  await page.mouse.click(4, 200);
+  assert(await page.isHidden("dialog"));
+  await click("#guide");
+  await page.keyboard.press("Escape");
+  assert(await page.isHidden("dialog"));
+  await click("#guide");
   await click("#close");
   console.log(
     "Score integrity, live updates, time ranges, search, compare, profile save and restore passed",
