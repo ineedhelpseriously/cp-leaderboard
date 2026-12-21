@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node test.js",
     "dev": "vite --port 5178",
-    "build": "vite build --base=./"
+    "build": "vite build --base=./",
+    "integration": "firebase emulators:exec --only auth,firestore --project demo-rankbyte \"node integration.js\""
   },
   "keywords": [],
   "author": "",
@@ -21,6 +22,7 @@
     "simple-icons": "^16.41.0"
   },
   "devDependencies": {
+    "firebase-tools": "^15.1.0",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "vite": "^8.4.4"

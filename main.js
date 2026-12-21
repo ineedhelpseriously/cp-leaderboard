@@ -111,7 +111,7 @@ function rows() {
   icons();
 }
 function render() {
-  if (!cloud) return;
+  if (!cloud || document.body.classList.contains("locked")) return;
   let id = location.hash.slice(1),
     p = ranked().find((x) => x.id === (id === "me" ? me : id));
   $("#login").innerHTML = cloud
@@ -127,7 +127,7 @@ function render() {
     icons();
     return;
   }
-  main.innerHTML = `<section class="hero"><canvas width="300" height="90"></canvas><div><small><i data-lucide="users"></i> FRIENDS LEAGUE</small><h1>Leaderboard</h1>${people.length} coders &nbsp; · &nbsp; Private league</div></section>
+  main.innerHTML = `<section class="hero"><canvas width="300" height="90"></canvas><div><small><i data-lucide="users"></i> FRIENDS LEAGUE</small><h1>Leaderboard</h1>${people.length} coder${people.length === 1 ? "" : "s"} &nbsp; · &nbsp; Private league</div></section>
 <div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><i data-lucide="search"></i><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
 <section class="panel"><div class="row head"><span>Rank</span><span>Coder</span><span>Solved</span><span class="chart">Last 14 days</span><span>Points</span></div><div id="rows"></div></section>`;
   draw();
@@ -194,7 +194,13 @@ function profile(p) {
       $("form").onsubmit = async (e) => {
         e.preventDefault();
         let handles = Object.fromEntries(new FormData(e.target));
-        await cloud.save(handles);
+        try {
+          await cloud.save(handles);
+        } catch {
+          $("article p").textContent =
+            "Unable to save links. Check your connection and retry.";
+          return;
+        }
         dialog.close();
         render();
       };

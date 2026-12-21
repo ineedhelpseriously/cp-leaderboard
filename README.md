@@ -31,3 +31,7 @@ Adventurer avatars by Lisa Wischofsky via DiceBear, CC BY 4.0 https://www.dicebe
 
 Pushes to main rebuild and publish dist through GitHub Actions. To activate Firebase, set the repository Actions variable VITE_FIREBASE_CONFIG to the public web app JSON described above, authorize ineedhelpseriously.github.io and rerun the workflow.
 
+
+## Integration checks
+
+Run npm run integration with Chrome and Java 21–24 installed. The test launches isolated Auth and Firestore emulators for demo-rankbyte, uses a temporary Vite server on port 5196 and checks verification, membership, score protection, filters, profile persistence, a simulated database outage and password recovery. No production records are seeded. To approve a verified friend, create allowed/{their Firebase UID} in Firestore with a role field of member. They can then select Try again.

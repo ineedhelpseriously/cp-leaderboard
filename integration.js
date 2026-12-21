@@ -1,0 +1,207 @@
+import { chromium } from "playwright";
+import { createServer } from "vite";
+import assert from "node:assert/strict";
+const projectId = "demo-rankbyte";
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8181");
+process.env.VITE_EMULATE = "1";
+process.env.VITE_FIREBASE_CONFIG = JSON.stringify({
+  projectId,
+  apiKey: "fake",
+  authDomain: "localhost",
+  appId: "demo",
+});
+const server = await createServer({
+  server: { host: "127.0.0.1", port: 5196, strictPort: true },
+});
+await server.listen();
+const browser = await chromium.launch({ channel: "chrome" });
+const page = await browser.newPage();
+const errors = [];
+page.on("pageerror", (e) => {
+  errors.push(e);
+  console.error(e);
+});
+page.setDefaultTimeout(10000);
+const email = "qa" + Date.now() + "@example.com",
+  password = "ExamplePassword123";
+const auth = "http://127.0.0.1:9099/",
+  api = auth + "identitytoolkit.googleapis.com/v1/accounts:";
+const db =
+  "http://127.0.0.1:8181/v1/projects/demo-rankbyte/databases/(default)/documents/";
+async function write(path, fields, token = "owner") {
+  return (
+    await fetch(db + path, {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ fields }),
+    })
+  ).status;
+}
+async function post(name, body) {
+  let response = await fetch(api + name + "?key=fake", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  assert(response.ok, await response.clone().text());
+  return response.json();
+}
+async function codes() {
+  return (
+    await (
+      await fetch(auth + "emulator/v1/projects/demo-rankbyte/oobCodes")
+    ).json()
+  ).oobCodes.filter((x) => x.email === email);
+}
+const click = (s) => page.click(s),
+  wait = (s) => page.waitForSelector(s),
+  text = (s) => page.innerText(s);
+try {
+  await page.goto("http://127.0.0.1:5196");
+  await click("#switch");
+  await page.fill("#nickname", "Tester");
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await click("#account .sel");
+  await wait("#resend");
+  await page.waitForFunction(() =>
+    document.querySelector("#notice")?.textContent.includes("sent"),
+  );
+  await click("#check");
+  await page.waitForFunction(() =>
+    document.querySelector("#notice").textContent.includes("pending"),
+  );
+  await click("#resend");
+  await page.waitForFunction(() =>
+    document.querySelector("#notice").textContent.includes("sent"),
+  );
+  let links = await codes();
+  assert.equal(links.length, 2);
+  const signin = () =>
+    post("signInWithPassword", { email, password, returnSecureToken: true });
+  let { localId, idToken } = await signin();
+  const name = { stringValue: "Tester" },
+    member = "members/" + localId;
+  assert.equal(await write(member, { name }, idToken), 403);
+  await post("update", { oobCode: links.at(-1).oobCode });
+  await click("#check");
+  await wait("#retry");
+  assert.match(await text("h2"), /pending/);
+  assert.equal(
+    await write("allowed/" + localId, { member: { booleanValue: true } }),
+    200,
+  );
+  assert.equal(await write(member, { name }, idToken), 403);
+  await click("#retry");
+  await wait(".mine");
+  console.log(
+    "Signup, verification, resend, pending membership and approval passed",
+  );
+  let token = (await signin()).idToken;
+  assert.equal(
+    await write(
+      member,
+      { name, solves: { arrayValue: { values: [] } } },
+      token,
+    ),
+    403,
+  );
+  assert.equal(await write("members/other", { name }, token), 403);
+  assert.equal((await fetch(db + member)).status, 403);
+  const solve = (title, days, rating) => ({
+    mapValue: {
+      fields: {
+        title: { stringValue: title },
+        platform: { stringValue: "Codeforces" },
+        rating: { integerValue: String(rating) },
+        date: {
+          integerValue: String(Math.floor(Date.now() / 86400000) - days),
+        },
+      },
+    },
+  });
+  const a = solve("A", 1, 900),
+    b = solve("B", 14, 1400),
+    c = solve("C", 50, 2300);
+  assert.equal(
+    await write(member, { name, solves: { arrayValue: { values: [a] } } }),
+    200,
+  );
+  assert.equal(
+    await write("members/other", {
+      name: { stringValue: "Rival" },
+      solves: { arrayValue: { values: [a, b, c] } },
+    }),
+    200,
+  );
+  await wait("#rows [data-go=other]");
+  for (const [n, expected] of [
+    [0, 55],
+    [30, 10],
+    [7, 2],
+    [0, 55],
+  ]) {
+    await click('[data-time="' + n + '"]');
+    assert.equal(await text("#rows [data-go=other] b"), String(expected));
+  }
+  await page.fill(".tools input", "Rival");
+  assert.equal(await page.locator("#rows button").count(), 1);
+  await click("#rows button");
+  await wait("#history");
+  assert.equal(await page.locator(".problem").count(), 3);
+  await page.check("input[type=checkbox]");
+  assert.equal(await page.locator(".problem").count(), 2);
+  await page.selectOption("select", "LeetCode");
+  assert.equal(await page.locator(".problem").count(), 0);
+  await click("[data-go=me]");
+  await click("#edit");
+  await page.fill("input[name=Codeforces]", "Example");
+  await click("form .sel");
+  await wait(".stack a");
+  await page.reload();
+  await wait(".stack a");
+  assert.match(await page.getAttribute(".stack a", "href"), /Example$/);
+  await click("#guide");
+  await wait("dialog .problem");
+  await click("#close");
+  console.log(
+    "Score integrity, live updates, time ranges, search, compare, profile save and restore passed",
+  );
+  await page.route("**/google.firestore.v1.Firestore/**", (r) => r.abort());
+  await page.reload();
+  await page.waitForSelector("#retry", { timeout: 16000 });
+  await page.unrouteAll();
+  await click("#retry");
+  await wait("#edit");
+  console.log("Stalled database recovery passed");
+  await click("#login");
+  await wait("#forgot");
+  await click("#forgot");
+  await page.fill("#email", email);
+  await click("#account .sel");
+  await page.waitForFunction(() =>
+    document.querySelector("#notice").textContent.includes("inbox"),
+  );
+  let reset = (await codes()).find((x) => x.requestType === "PASSWORD_RESET");
+  assert(reset);
+  await post("resetPassword", {
+    oobCode: reset.oobCode,
+    newPassword: password + "2",
+  });
+  await click("#switch");
+  await page.fill("#email", email);
+  await page.fill("#password", password + "2");
+  await click("#account .sel");
+  await wait("#edit");
+  assert.deepEqual(errors, []);
+  console.log("Sign out, password reset, sign in passed");
+} catch (e) {
+  console.log((await text("body")).slice(-350));
+  throw e;
+} finally {
+  await browser.close();
+  await server.close();
+}

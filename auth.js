@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase/app";
 import {
+  connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
   GithubAuthProvider,
@@ -13,6 +14,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import {
+  connectFirestoreEmulator,
   getFirestore,
   doc,
   setDoc,
@@ -29,9 +31,17 @@ export function start(config, update) {
     db,
     creating = false,
     unsubscribe;
+  let timer,
+    generation = 0;
+  function cancel() {
+    generation++;
+    clearTimeout(timer);
+    unsubscribe?.();
+    unsubscribe = undefined;
+  }
   const settings = { url: location.origin + location.pathname };
   const logout = async () => {
-    unsubscribe?.();
+    cancel();
     await signOut(auth);
     location.reload();
   };
@@ -41,6 +51,8 @@ export function start(config, update) {
   function error(e) {
     message(
       {
+        "auth/operation-not-allowed":
+          "This sign-in provider is not enabled yet. Try Google or email.",
         "auth/invalid-credential":
           "Check your email and password and try again.",
         "auth/email-already-in-use":
@@ -75,6 +87,13 @@ export function start(config, update) {
     };
   }
   function screen(mode) {
+    clearTimeout(timer);
+    if (mode === "loading")
+      timer = setTimeout(() => {
+        cancel();
+        screen("offline");
+      }, 12000);
+    document.querySelector("dialog").close();
     document.body.classList.add("locked");
     let signup = mode === "signup",
       reset = mode === "reset",
@@ -87,6 +106,7 @@ export function start(config, update) {
       reset: "Reset password",
       verify: "Check your inbox",
       access: "League access pending",
+      offline: "Couldn’t connect",
       loading: "Connecting…",
     };
     let sub = {
@@ -96,6 +116,8 @@ export function start(config, update) {
       verify: "Open the verification link in your email, then return here.",
       access:
         "Ask your league owner to approve this account. Reload after approval.",
+      offline:
+        "Check your connection and try again. Your account is still saved.",
       loading: "Checking your session.",
     };
     $("main").innerHTML =
@@ -112,7 +134,8 @@ ${mode === "login" ? '<button type="button" id="forgot">Forgot password?</button
     : ""
 }
 ${verify ? '<button class="sel" id="check">I’ve verified my email</button><button id="resend">Resend verification link</button>' : ""}
-${access || verify ? '<button id="exit">Sign out</button>' : ""}
+${access || mode === "offline" ? '<button class="sel" id="retry">Try again</button>' : ""}
+${access || verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
 <p id="notice" role="status"></p></div></section>`;
     draw();
     if (!auth && mode !== "loading") {
@@ -163,6 +186,7 @@ ${access || verify ? '<button id="exit">Sign out</button>' : ""}
       "onsubmit",
     );
     bind("#exit", logout);
+    bind("#retry", () => location.reload());
     bind("#resend", async () => {
       await sendEmailVerification(auth.currentUser, settings);
       message("Verification email sent.");
@@ -179,6 +203,8 @@ ${access || verify ? '<button id="exit">Sign out</button>' : ""}
     });
   }
   async function enter(user) {
+    cancel();
+    const epoch = generation;
     if (!user) return screen("login");
     if (!user.emailVerified) {
       screen("verify");
@@ -195,14 +221,20 @@ ${access || verify ? '<button id="exit">Sign out</button>' : ""}
     screen("loading");
     let ref = doc(db, "members", user.uid);
     const denied = (e) => {
-      screen("access");
+      if (epoch !== generation) return;
+      cancel();
+      screen(e.code === "permission-denied" ? "access" : "offline");
       if (e.code !== "permission-denied") error(e);
     };
     try {
       await setDoc(ref, { name: user.displayName || "Coder" }, { merge: true });
+      if (epoch !== generation) return;
       unsubscribe = onSnapshot(
         collection(db, "members"),
-        (snap) =>
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (epoch !== generation || snap.metadata.fromCache) return;
+          clearTimeout(timer);
           update(
             {
               logout,
@@ -215,7 +247,8 @@ ${access || verify ? '<button id="exit">Sign out</button>' : ""}
               ...d.data(),
               id: d.id,
             })),
-          ),
+          );
+        },
         denied,
       );
     } catch (e) {
@@ -228,8 +261,22 @@ ${access || verify ? '<button id="exit">Sign out</button>' : ""}
     const app = initializeApp(JSON.parse(config));
     db = getFirestore(app);
     auth = getAuth(app);
+    if (
+      import.meta.env.DEV &&
+      import.meta.env.VITE_EMULATE === "1" &&
+      app.options.projectId === "demo-rankbyte"
+    ) {
+      connectAuthEmulator(auth, "http://127.0.0.1:9099", {
+        disableWarnings: true,
+      });
+      connectFirestoreEmulator(db, "127.0.0.1", 8181);
+    }
     onAuthStateChanged(auth, (u) => {
-      if (!creating) enter(u).catch(error);
+      if (!creating) {
+        if (!u && !document.body.classList.contains("locked"))
+          return location.reload();
+        enter(u).catch(error);
+      }
     });
   } catch {
     auth = null;
