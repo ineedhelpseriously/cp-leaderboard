@@ -8,6 +8,7 @@ try {
     errors.push(e);
     console.error(e);
   });
+  await page.emulateMedia({ colorScheme: "dark" });
   page.setDefaultTimeout(10000);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -16,6 +17,8 @@ try {
     assert(await page.isVisible("#github"));
     const theme = () => page.getAttribute("html", "data-theme");
     const before = await theme();
+    if (width === 1440) assert.equal(before, "light");
+    assert(await page.isVisible("#theme svg"));
     await page.click("#theme");
     assert.notEqual(await theme(), before);
     const after = await theme();

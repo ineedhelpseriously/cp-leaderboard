@@ -148,8 +148,10 @@ export function manage(db, uid, verified, modal) {
   }
   let stop = onSnapshot(
     query(collection(db, "jobs"), where("uid", "==", uid)),
+    { includeMetadataChanges: true },
     (snap) => {
       for (let d of snap.docs) {
+        if (d.metadata.hasPendingWrites) continue;
         const j = d.data({ serverTimestamps: "estimate" }),
           prev = jobs.get(j.platform);
         if (prev && prev.created.toMillis() > j.created.toMillis()) continue;

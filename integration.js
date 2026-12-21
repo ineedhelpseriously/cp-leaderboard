@@ -175,6 +175,18 @@ try {
     }
   }
   await page.setViewportSize({ width: 1280, height: 820 });
+  const dims = await page.evaluate(() => {
+    const t = document.querySelector("table"),
+      r = t.rows[0];
+    return [t, r, t.rows[1], ...r.cells].map(
+      (el, i) =>
+        el.getBoundingClientRect()[i === 1 || i === 2 ? "height" : "width"],
+    );
+  });
+  console.log("Measured table", dims);
+  [872, 26, 30.4, 36.8, 754.14, 37.2, 43.86].forEach((v, i) =>
+    assert(Math.abs(dims[i] - v) < 0.1),
+  );
   console.log("Theme and table alignment passed");
   for (const [n, expected] of [
     [0, 55],
