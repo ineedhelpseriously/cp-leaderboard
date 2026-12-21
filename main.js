@@ -1,3 +1,5 @@
+import { captureInvite, pendingInvite, network, referrals } from "./network";
+captureInvite();
 import { manage, deleteProfile } from "./link";
 import { counts, expand } from "./service/platforms";
 import "./style.css";
@@ -90,8 +92,12 @@ function render() {
   document
     .querySelectorAll("nav [data-go]")
     .forEach((b) =>
-      b.classList.toggle("active", b.dataset.go === (id === "me" ? id : "")),
+      b.classList.toggle(
+        "active",
+        b.dataset.go === (id === "network" ? id : ""),
+      ),
     );
+  if (id === "network") return network(main, ranked(), me, modal, esc);
   if (p) {
     profile(p);
 
@@ -123,7 +129,7 @@ function profile(p) {
     })
     .join(
       "",
-    )}</div>${p.id === me ? '<button id="edit">＋ Link profiles</button><button id="delete-profile">Delete profile</button>' : ""}<p>Verified accounts · LeetCode totals apply to all time only.</p><p class="chart">Last 14 days ${spark(p)}</p></section><h2>Solved problems</h2><select><option value="">All platforms</option>${Object.keys(
+    )}</div>${p.id === me ? '<button id="edit">＋ Link profiles</button><button id="delete-profile">Delete profile</button>' : ""}<p>Verified accounts · LeetCode totals apply to all time only.</p><p class="chart">Last 14 days ${spark(p)}</p>${p.id === me ? '<div class="invite-panel"></div>' : ""}</section><h2>Solved problems</h2><select><option value="">All platforms</option>${Object.keys(
     bases,
   )
     .map((k) => `<option>${k}</option>`)
@@ -151,6 +157,7 @@ function profile(p) {
   history();
   $("select").onchange = history;
   if ($("input")) $("input").onchange = history;
+  if ($(".invite-panel")) referrals($(".invite-panel"), people, me, modal, esc);
   if ($("#delete-profile"))
     $("#delete-profile").onclick = () => confirmDelete(p);
   if ($("#edit"))
@@ -231,7 +238,9 @@ document.onclick = (e) => {
   }
 };
 window.onhashchange = () => {
+  captureInvite();
   render();
+  if (cloud) pendingInvite(people, me, modal);
   scrollTo(0, 0);
 };
 
@@ -266,4 +275,5 @@ start(config, (api, uid, list) => {
   document.body.classList.remove("locked");
   $("#login").onclick = api.logout;
   render();
+  pendingInvite(people, me, modal);
 });

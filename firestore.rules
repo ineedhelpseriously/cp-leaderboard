@@ -12,7 +12,12 @@ service cloud.firestore {
    allow delete: if worker();
    allow read: if member() || worker();
    allow create: if own() && request.resource.data.keys().hasOnly(['name','firstName','lastName']);
-   allow update: if (own() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','firstName','lastName'])) || (worker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']));
+   function firstReferral(){
+    return !('referredBy' in resource.data) && request.resource.data.referredBy is string &&
+      request.resource.data.referredBy != uid &&
+      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referredBy']);
+   }
+   allow update: if (own() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','firstName','lastName'])) || (worker() && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']) || firstReferral()));
   }
   match /claims/{id} {allow read, write: if worker();}
  }

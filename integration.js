@@ -74,6 +74,7 @@ try {
   await page.fill("#firstName", "Ada");
   await page.fill("#lastName", "Lovelace");
   await page.fill("#nickname", "Tester");
+  await page.fill("#referral", "OTHER");
   await page.fill("#email", email);
   await page.fill("#password", password);
   await click("#account .sel");
@@ -112,9 +113,13 @@ try {
     },
     member = "members/" + localId;
   assert.equal(await write(member, identity, idToken), 403);
+  await write("members/other", { ...identity, name: { stringValue: "Rival" } });
   await post("update", { oobCode: links.at(-1).oobCode });
   await click("#check");
   await wait(".mine");
+  await wait("#invite-code");
+  assert.match(await text("#inviter-preview"), /Rival/);
+  await click("#close");
   console.log("Signup, verification, resend and automatic access passed");
   let token = (await signin()).idToken;
   assert.equal(
@@ -402,6 +407,74 @@ try {
     connectFirestoreEmulator(database, "127.0.0.1", 8181, {
       mockUserToken: { sub: "CCN8Pam76tgpl0J3zsGrWRDoYGx2" },
     });
+    const refer = (from, inviter) =>
+      perform(database, from, { action: "refer", inviter }).then(
+        (r) => r.state,
+      );
+    assert.equal(await refer(localId, localId), "cycle");
+    assert.equal(await refer(localId, "missing"), "invalid");
+    const freshToken = (
+      await post("signInWithPassword", {
+        email,
+        password: password + "2",
+        returnSecureToken: true,
+      })
+    ).idToken;
+    assert.equal(
+      await write(
+        member,
+        { ...identity, referredBy: { stringValue: "other" } },
+        freshToken,
+      ),
+      403,
+    );
+    const endpoint = "https://rankbyte-verification.vercel.app/api/profile";
+    await page.route(endpoint, async (route) => {
+      const payload = route.request().postDataJSON();
+      const json = await perform(database, localId, payload);
+      await route.fulfill({
+        json,
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    });
+    const myCode = await text(".invite-panel code");
+    await page.goto("http://127.0.0.1:5196/#invite=OTHER");
+    await wait("#invite-code");
+    assert.match(await text("#inviter-preview"), /Rival/);
+    await click("#close");
+    await click(".add-invite");
+    await page.fill("#invite-code", myCode);
+    assert(await page.isDisabled("#invite-form button"));
+    await page.fill("#invite-code", "http://127.0.0.1:5196/#invite=OTHER");
+    await click("#invite-form button");
+    await wait(".forest li li .self");
+    assert.equal(await page.locator(".add-invite").count(), 0);
+    await click(".fold");
+    assert(await page.isHidden(".self"));
+    await click("#center");
+    await wait(".self");
+    await click("#in");
+    await click("#out");
+    await click('.forest [data-go="other"]');
+    await wait(".full-name");
+    assert.equal(await text(".full-name"), "Grace Hopper");
+    await click("#my");
+    await wait(".invite-panel");
+    assert.match(await text(".invite-panel"), /Invited by Rival/);
+    await page.reload();
+    await wait(".invite-panel");
+    assert.equal(await page.locator(".add-invite").count(), 0);
+    assert.equal(await refer(localId, "other"), "saved");
+    assert.equal(await refer("other", localId), "cycle");
+    for (const id of ["a", "b", "c"]) await write("members/" + id, identity);
+    assert.equal(await refer(localId, "a"), "locked");
+    const pair = await Promise.all([refer("a", "b"), refer("b", "a")]);
+    assert.deepEqual(pair.sort(), ["cycle", "saved"]);
+    const attempts = await Promise.all([refer("c", "other"), refer("c", "a")]);
+    assert.deepEqual(attempts.sort(), ["locked", "saved"]);
+    console.log(
+      "Invite link, later referral, immutable inviter, network and concurrent cycle tests passed",
+    );
     const ticket = "claims/challenge_" + localId + "_AtCoder_Unfinished";
     await write(ticket, { code: name });
     assert.equal((await readDoc("claims/Codeforces_example")).status, 200);

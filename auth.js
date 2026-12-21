@@ -30,8 +30,10 @@ const nameFields = `<div class="names">
 <label>First name<input id="firstName" autocomplete="given-name" required maxlength="50" pattern=".*\\S.*"></label>
 <label>Last name<input id="lastName" autocomplete="family-name" required maxlength="50" pattern=".*\\S.*"></label></div>
 <label>Alias<input id="nickname" autocomplete="nickname" required maxlength="50" pattern=".*\\S.*" aria-describedby="nameHint"></label>
-<small id="nameHint">Your alias appears on the leaderboard. Other members can see your full name on your profile.</small>`;
+<small id="nameHint">Your alias appears on the leaderboard. Other members can see your full name on your profile.</small>
+<label>Referral code or link (optional)<input id="referral" autocomplete="off" maxlength="256" placeholder="You can add this later"></label>`;
 function readNames() {
+  sessionStorage.setItem("invitation", $("#referral").value.trim());
   return {
     name: $("#nickname").value.trim(),
     firstName: $("#firstName").value.trim(),
@@ -167,6 +169,8 @@ ${mode === "offline" ? '<button class="sel" id="retry">Try again</button>' : ""}
 ${setup || verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
 <p id="notice" role="status"></p></div></section>`;
 
+    if ($("#referral"))
+      $("#referral").value = sessionStorage.getItem("invitation") || "";
     if (previousEmail && $("#email")) $("#email").value = previousEmail;
     if (!auth && mode !== "loading") {
       message(

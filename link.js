@@ -50,7 +50,7 @@ const messages = {
   tooLarge: "Profile verified. Solve history exceeds the import limit.",
   service: "Verification service unavailable. Please retry.",
 };
-async function request(payload) {
+export async function request(payload) {
   const token = await getAuth().currentUser.getIdToken();
   const res = await fetch(endpoint, {
     method: "POST",

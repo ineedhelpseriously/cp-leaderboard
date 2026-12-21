@@ -10,6 +10,12 @@ Check the **all-time** standings or switch to the **last 30 days** or **last 7 d
 
 Harder problems earn more points. For example, a 900-rated Codeforces problem earns 2 points, a 1400 earns 8, and a 2300 earns 45. Solving the same problem again adds no extra points.
 
+## Invite friends
+
+Copy your referral link from **My profile** or **Network**. Friends can confirm who invited them when they join or add a code later. Each person can choose one inviter, and that choice is permanent.
+
+Open **Network** to explore the referral tree, see direct and indirect referrals, or click an alias to view a profile.
+
 ## Find your next challenge
 
 Click a friend’s name to see their points by platform and recent activity. Filter their problem history by platform, then select **Only problems I haven’t solved** to turn their solves into a personal practice list. Open a problem directly from the list to give it a try.

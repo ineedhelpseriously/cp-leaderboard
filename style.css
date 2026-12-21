@@ -678,3 +678,152 @@ table tr > :last-child {
 dialog:has(#erase) {
   overflow-wrap: anywhere;
 }
+
+.invite-panel,
+.tree-tools,
+.invite-line,
+.forest,
+.forest ul {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.invite-panel,
+.tree-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px;
+}
+.invite-line {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.invite-line code {
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.invite-url {
+  width: 100%;
+}
+.detail .invite-panel {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+}
+.tree-tools {
+  font-size: 13px;
+  color: var(--muted);
+  padding-inline: 0;
+}
+.tree-tools button,
+.fold {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  text-decoration: none;
+  padding: 4px 9px;
+  border-radius: 3px;
+}
+.tree-tools button + button {
+  margin-left: 5px;
+}
+.tree {
+  overflow: auto;
+  max-height: 65vh;
+  background: var(--alt);
+}
+.forest {
+  align-items: flex-start;
+  width: max-content;
+  min-width: 100%;
+  justify-content: center;
+  gap: 30px;
+  padding: 28px;
+}
+.forest ul {
+  list-style: none;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  position: relative;
+}
+.forest ul[hidden] {
+  display: none;
+}
+.forest li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 9px;
+}
+.forest li > ul,
+.forest li li {
+  padding-top: 18px;
+}
+.forest li > ul::before,
+.forest li li::before,
+.forest li li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 18px;
+  border-left: 1px solid var(--muted);
+}
+.forest li li::after {
+  left: 0;
+  width: 100%;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--muted);
+}
+.forest li li:first-child::after {
+  left: 50%;
+  width: 50%;
+}
+.forest li li:last-child::after {
+  width: 50%;
+}
+.forest li li:only-child::after {
+  display: none;
+}
+.node {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  min-width: 130px;
+  max-width: 180px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.node.self {
+  border-color: var(--accent);
+  background: var(--mine);
+}
+.node [data-go] {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.node .fold {
+  position: absolute;
+  right: -8px;
+  top: -9px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  line-height: 1;
+}
+@media (max-width: 420px) {
+  nav {
+    gap: 12px;
+    padding-inline: 8px;
+  }
+  nav button {
+    font-size: 11px;
+  }
+}

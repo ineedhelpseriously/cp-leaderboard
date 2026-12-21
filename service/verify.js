@@ -55,13 +55,44 @@ export async function eraseProfile(db, uid) {
     return { state: "erased" };
   });
 }
+async function refer(db, uid, inviter) {
+  if (typeof inviter !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(inviter))
+    return { state: "invalid" };
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, "members", uid);
+    const member = (await tx.get(ref)).data();
+    if (!member) return { state: "denied" };
+    if (member.referredBy)
+      return { state: member.referredBy === inviter ? "saved" : "locked" };
+    // Read every ancestor in the same transaction so simultaneous invites cannot form a cycle.
+    const seen = new Set([uid]);
+    let id = inviter;
+    while (id) {
+      if (seen.has(id)) return { state: "cycle" };
+      seen.add(id);
+      const parent = (await tx.get(doc(db, "members", id))).data();
+      if (!parent && id === inviter) return { state: "invalid" };
+      id = parent?.referredBy;
+    }
+    tx.update(ref, { referredBy: inviter });
+    return { state: "saved" };
+  }).catch(async (error) => {
+    // The write-once rule can reject a competing transaction before Firestore retries it.
+    if (error.code === "permission-denied") {
+      const winner = (await getDoc(doc(db, "members", uid))).data()?.referredBy;
+      if (winner) return { state: winner === inviter ? "saved" : "locked" };
+    }
+    throw error;
+  });
+}
 export async function perform(
   db,
   uid,
-  { action, platform: p, handle: h, code },
+  { action, platform: p, handle: h, code, inviter },
   lookup = proof,
   load = results,
 ) {
+  if (action === "refer") return refer(db, uid, inviter);
   if (
     !valid(h) ||
     !Object.hasOwn(fields, p) ||

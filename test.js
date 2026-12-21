@@ -32,7 +32,11 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    await page.goto(
+      (process.env.TEST_URL || "http://localhost:5178") + "#invite=CHECK12345",
+    );
     await page.click("#switch");
+    assert.equal(await page.inputValue("#referral"), "CHECK12345");
     for (const field of ["firstName", "lastName", "nickname"]) {
       assert(await page.isVisible("#" + field));
     }
