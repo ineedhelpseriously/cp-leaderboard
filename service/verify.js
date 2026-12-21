@@ -30,14 +30,10 @@ export async function perform(
   )
     return { state: "invalid" };
   const ref = doc(db, "members", uid),
-    allowed = doc(db, "allowed", uid),
     challenge = doc(db, "claims", "challenge_" + uid + "_" + p + "_" + h),
     claim = doc(db, "claims", p + "_" + h.toLowerCase());
-  const [membership, profile] = await Promise.all([
-    getDoc(allowed),
-    getDoc(ref),
-  ]);
-  if (!membership.exists() || !profile.exists()) return { state: "denied" };
+  const profile = await getDoc(ref);
+  if (!profile.exists()) return { state: "denied" };
   const old = profile.data().verified?.[p];
   if (action === "issue" || action === "verify") {
     if (old) return { state: old.handle === h ? "linked" : "changed" };
@@ -71,10 +67,9 @@ export async function perform(
     }
   }
   return runTransaction(db, async (tx) => {
-    const member = await tx.get(allowed),
-      account = (await tx.get(ref)).data(),
+    const account = (await tx.get(ref)).data(),
       current = account?.verified?.[p];
-    if (!member.exists() || !account) return { state: "denied" };
+    if (!account) return { state: "denied" };
     const existing = (await tx.get(claim)).data();
     if (existing && existing.uid !== uid) return { state: "taken" };
     if (action === "verify") {

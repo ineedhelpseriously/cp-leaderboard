@@ -86,7 +86,24 @@ export function start(config, update) {
       }
     };
   }
+  async function sendLink(user) {
+    const button = $("#resend");
+    button.disabled = true;
+    message("Sending verification link...");
+    try {
+      await sendEmailVerification(user, settings);
+      if (button.isConnected)
+        message(
+          "Verification link sent to " +
+            user.email +
+            ". Check your inbox and spam folder.",
+        );
+    } finally {
+      button.disabled = false;
+    }
+  }
   function screen(mode) {
+    const previousEmail = $("#email")?.value;
     clearTimeout(timer);
     if (mode === "loading")
       timer = setTimeout(() => {
@@ -98,14 +115,12 @@ export function start(config, update) {
     let signup = mode === "signup",
       reset = mode === "reset",
       verify = mode === "verify",
-      access = mode === "access",
       entry = signup || mode === "login";
     let titles = {
       login: "Welcome back",
       signup: "Create your account",
       reset: "Reset password",
-      verify: "Check your inbox",
-      access: "League access pending",
+      verify: "Verify your email",
       offline: "Couldn’t connect",
       loading: "Connecting…",
     };
@@ -114,8 +129,6 @@ export function start(config, update) {
       signup: "Use a provider or verify your email to join.",
       reset: "Enter your email to request a reset link.",
       verify: "Open the verification link in your email, then return here.",
-      access:
-        "Ask your league owner to approve this account. Reload after approval.",
       offline:
         "Check your connection and try again. Your account is still saved.",
       loading: "Checking your session.",
@@ -134,10 +147,11 @@ ${mode === "login" ? '<button type="button" id="forgot">Forgot password?</button
     : ""
 }
 ${verify ? '<button class="sel" id="check">I’ve verified my email</button><button id="resend">Resend verification link</button>' : ""}
-${access || mode === "offline" ? '<button class="sel" id="retry">Try again</button>' : ""}
-${access || verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
+${mode === "offline" ? '<button class="sel" id="retry">Try again</button>' : ""}
+${verify || mode === "offline" || mode === "loading" ? '<button id="exit">Sign out</button>' : ""}
 <p id="notice" role="status"></p></div></section>`;
 
+    if (previousEmail && $("#email")) $("#email").value = previousEmail;
     if (!auth && mode !== "loading") {
       message(
         "Sign-in is unavailable until the league owner connects Firebase.",
@@ -161,13 +175,26 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
         let email = $("#email").value.trim();
         if (reset) {
           await sendPasswordResetEmail(auth, email, settings);
-          message("If an account exists, check your inbox for the reset link.");
+          message(
+            "If an account exists for " +
+              email +
+              ", check your inbox and spam folder for the reset link.",
+          );
           return;
         }
         let pass = $("#password").value;
-        if (!signup) return signInWithEmailAndPassword(auth, email, pass);
+
         creating = true;
         try {
+          if (!signup) {
+            const { user } = await signInWithEmailAndPassword(
+              auth,
+              email,
+              pass,
+            );
+            await enter(user, true);
+            return;
+          }
           let { user } = await createUserWithEmailAndPassword(
             auth,
             email,
@@ -177,8 +204,7 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
             displayName: $("#nickname").value.trim(),
           });
           screen("verify");
-          await sendEmailVerification(user, settings);
-          message("Verification email sent.");
+          await sendLink(user);
         } finally {
           creating = false;
         }
@@ -187,10 +213,7 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
     );
     bind("#exit", logout);
     bind("#retry", () => location.reload());
-    bind("#resend", async () => {
-      await sendEmailVerification(auth.currentUser, settings);
-      message("Verification email sent.");
-    });
+    bind("#resend", () => sendLink(auth.currentUser));
     bind("#check", async () => {
       let u = auth.currentUser;
       await u.reload();
@@ -202,7 +225,7 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
       await enter(u);
     });
   }
-  async function enter(user) {
+  async function enter(user, signedIn = false) {
     cancel();
     const epoch = generation;
     if (!user) return screen("login");
@@ -212,9 +235,11 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
         message(
           "No email was supplied. Sign out and use an account with an email address.",
         );
-      else if (!user.providerData.some((p) => p.providerId === "password")) {
-        await sendEmailVerification(user, settings);
-        message("Verification email sent.");
+      else if (
+        signedIn ||
+        !user.providerData.some((p) => p.providerId === "password")
+      ) {
+        await sendLink(user);
       }
       return;
     }
@@ -223,8 +248,8 @@ ${access || verify || mode === "offline" || mode === "loading" ? '<button id="ex
     const denied = (e) => {
       if (epoch !== generation) return;
       cancel();
-      screen(e.code === "permission-denied" ? "access" : "offline");
-      if (e.code !== "permission-denied") error(e);
+      screen("offline");
+      error(e);
     };
     try {
       await setDoc(ref, { name: user.displayName || "Coder" }, { merge: true });

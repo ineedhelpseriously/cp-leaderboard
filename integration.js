@@ -87,8 +87,18 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#notice").textContent.includes("sent"),
   );
+  assert.equal((await codes()).length, 2);
+  await click("#exit");
+  await wait("#email");
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await click("#account .sel");
+  await wait("#resend");
+  await page.waitForFunction(() =>
+    document.querySelector("#notice")?.textContent.includes("sent"),
+  );
   let links = await codes();
-  assert.equal(links.length, 2);
+  assert.equal(links.length, 3);
   const signin = () =>
     post("signInWithPassword", { email, password, returnSecureToken: true });
   let { localId, idToken } = await signin();
@@ -97,18 +107,8 @@ try {
   assert.equal(await write(member, { name }, idToken), 403);
   await post("update", { oobCode: links.at(-1).oobCode });
   await click("#check");
-  await wait("#retry");
-  assert.match(await text("h2"), /pending/);
-  assert.equal(
-    await write("allowed/" + localId, { member: { booleanValue: true } }),
-    200,
-  );
-  assert.equal(await write(member, { name }, idToken), 403);
-  await click("#retry");
   await wait(".mine");
-  console.log(
-    "Signup, verification, resend, pending membership and approval passed",
-  );
+  console.log("Signup, verification, resend and automatic access passed");
   let token = (await signin()).idToken;
   assert.equal(
     await write(
@@ -133,7 +133,7 @@ try {
     },
   });
   const a = solve("A", 1, 900),
-    b = solve("B", 14, 1400),
+    b = solve("B".repeat(80), 14, 1400),
     c = solve("C", 50, 2300);
   assert.equal(
     await write(member, { name, solves: { arrayValue: { values: [a] } } }),
@@ -202,11 +202,31 @@ try {
   assert.equal(await page.locator("#rows button").count(), 1);
   await click("#rows button");
   await wait("#history");
-  assert.equal(await page.locator(".problem").count(), 3);
+  assert.equal(await page.locator("#history .solve").count(), 3);
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = await page.locator("#history tbody tr").evaluateAll((rows) =>
+      rows.map((row) => ({
+        columns: Array.from(
+          row.cells,
+          (cell) => cell.getBoundingClientRect().left,
+        ),
+        color: getComputedStyle(row.querySelector("b")).color,
+        right: row.getBoundingClientRect().right,
+      })),
+    );
+    assert.equal(new Set(rows.map((r) => r.color)).size, 3);
+    for (const row of rows) {
+      assert.deepEqual(row.columns, rows[0].columns);
+      assert(row.right <= width);
+    }
+    await click("#theme");
+  }
+  console.log("Mobile and desktop solve grid and score colours passed");
   await page.check("input[type=checkbox]");
-  assert.equal(await page.locator(".problem").count(), 2);
+  assert.equal(await page.locator("#history .solve").count(), 2);
   await page.selectOption("select", "LeetCode");
-  assert.equal(await page.locator(".problem").count(), 0);
+  assert.equal(await page.locator("#history .solve").count(), 0);
   await click("[data-go=me]");
   await click("#edit");
   await page.fill("input[name=Codeforces]", "Example");

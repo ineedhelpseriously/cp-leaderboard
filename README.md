@@ -1,6 +1,6 @@
 # Rankbyte
 
-A private competitive programming leaderboard for you and your friends. Bring your verified coding profiles together, compare scores across platforms, and find your next problem to solve.
+A competitive programming leaderboard for you and your friends. Bring your verified coding profiles together, compare scores across platforms, and find your next problem to solve.
 
 **[Open Rankbyte →](https://ineedhelpseriously.github.io/cp-leaderboard/)**
 

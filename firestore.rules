@@ -2,14 +2,13 @@ rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
   function worker(){return request.auth != null && request.auth.uid == 'CCN8Pam76tgpl0J3zsGrWRDoYGx2';}
-  function member(){return request.auth != null && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
+  function member(){return request.auth != null && request.auth.token.email_verified == true;}
   match /members/{uid} {
    function own(){return member() && uid == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() <= 128;}
    allow read: if member() || worker();
    allow create: if own() && request.resource.data.keys().hasOnly(['name']);
    allow update: if (own() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])) || (worker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']));
   }
-  match /allowed/{uid} {allow get: if worker();}
   match /claims/{id} {allow read, write: if worker();}
  }
 }

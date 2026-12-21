@@ -284,6 +284,41 @@ main > button {
 select {
   margin: 10px 8px 10px 0;
 }
+#history :is(th, td):first-child {
+  padding-inline: 10px;
+  text-align: left;
+}
+#history th:nth-child(2) {
+  width: clamp(82px, 20%, 170px);
+}
+#history th:last-child {
+  width: clamp(65px, 12%, 110px);
+}
+#history td p {
+  font-size: 12px;
+  margin: 3px 0 0;
+}
+.tier-0 {
+  color: var(--muted);
+}
+.tier-1 {
+  color: light-dark(#127039, #75dc94);
+}
+.tier-2 {
+  color: light-dark(#006c75, #65d7df);
+}
+.tier-3 {
+  color: light-dark(#204bb5, #8bb6ff);
+}
+.tier-4 {
+  color: light-dark(#8125a2, #dda2ff);
+}
+.tier-5 {
+  color: light-dark(#9b4900, #ffb464);
+}
+.tier-6 {
+  color: light-dark(#bf192b, #ff858e);
+}
 #history > p {
   padding: 0 14px;
 }

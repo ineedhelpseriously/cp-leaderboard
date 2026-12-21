@@ -27,6 +27,8 @@ const scales = [
   1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 32, 38, 45, 55, 65, 76, 88, 100,
   125, 150, 175, 200, 230, 265, 300,
 ];
+const scoreTier = (n) =>
+  [2, 5, 8, 15, 32, 55].filter((limit) => n >= limit).length;
 const bases = {
   Codeforces: "https://codeforces.com/profile/",
   LeetCode: "https://leetcode.com/u/",
@@ -95,7 +97,7 @@ function render() {
 
     return;
   }
-  main.innerHTML = `<div class="title"><h1>Leaderboard</h1><span>Private league · ${people.length} coder${people.length === 1 ? "" : "s"} </span></div>
+  main.innerHTML = `<div class="title"><h1>Leaderboard</h1><span>League · ${people.length} coder${people.length === 1 ? "" : "s"} </span></div>
 <div class="tools"><div class="tabs">${[0, 30, 7].map((n, i) => `<button class="${period === n ? "sel" : ""}" data-time="${n}">${["All time", "30 days", "7 days"][i]}</button>`).join("")}</div><label><input placeholder="Search friends" aria-label="Search friends" value="${esc(query)}"></label></div>
 <table aria-label="League standings"><colgroup><col class="rank"><col><col class="number"><col class="pts"></colgroup><thead><tr><th title="Rank" aria-label="Rank">#</th><th>Coder</th><th title="Solved" aria-label="Solved">AC</th><th title="Points" aria-label="Points">Pts</th></tr></thead><tbody id="rows"></tbody></table>`;
 
@@ -127,7 +129,7 @@ function profile(p) {
     .map((k) => `<option>${k}</option>`)
     .join(
       "",
-    )}</select> ${p.id !== me ? '<label><input type="checkbox"> Only problems I haven’t solved</label>' : ""}<section class="panel" id="history"></section>`;
+    )}</select> ${p.id !== me ? '<label><input type="checkbox"> Only problems I haven’t solved</label>' : ""}<section id="history"></section>`;
   function history() {
     let a = p.list
       .filter(
@@ -136,13 +138,15 @@ function profile(p) {
           (!$("input:checked") || (s.count == null && !done.has(key(s)))),
       )
       .sort((a, b) => b.date - a.date);
-    $("#history").innerHTML =
-      a
-        .map(
-          (s) =>
-            `<div class="problem"><span>${s.count != null ? s.count + " " + s.difficulty + " solves" : s.url?.startsWith("https://") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)} ↗</a>` : esc(s.title)}<p>${esc(s.platform)} · ${s.count != null ? "All time" : new Date(s.date * day).toISOString().slice(0, 10)}</p></span> ${s.rating} equivalent <b>+${points(s)}</b></div>`,
-        )
-        .join("") || "<p>No matching solves</p>";
+    const rows = a
+      .map(
+        (s) =>
+          `<tr class="solve"><td>${s.count != null ? s.count + " " + s.difficulty + " solves" : s.url?.startsWith("https://") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)} ↗</a>` : esc(s.title)}<p>${esc(s.platform)} · ${s.count != null ? "All time" : new Date(s.date * day).toISOString().slice(0, 10)}</p></td><td>${s.rating}</td><td><b class="tier-${scoreTier(points(s))}">+${points(s)}</b></td></tr>`,
+      )
+      .join("");
+    $("#history").innerHTML = rows
+      ? `<table aria-label="Solved problems"><thead><tr><th scope="col">Problem</th><th scope="col">Equivalent rating</th><th scope="col">Points</th></tr></thead><tbody>${rows}</tbody></table>`
+      : "<p>No matching solves</p>";
   }
   history();
   $("select").onchange = history;
@@ -174,7 +178,7 @@ if (!("closedBy" in dialog)) {
 }
 $("#guide").onclick = () =>
   modal(
-    `<h2>Progressive scoring</h2><p>One award per unique solved problem per platform. LeetCode Easy, Medium and Hard count as 900, 1400 and 2300. Codeforces uses published ratings. AtCoder uses estimated difficulty rounded down to hundreds plus 800, capped at 3500. GeeksforGeeks School and Basic earn 1 point. Easy, Medium and Hard use the LeetCode scale. Unrated problems are excluded.</p>${scales.map((n, i) => `<div class="problem">${800 + 100 * i} <b>${n} pts</b></div>`).join("")}`,
+    `<h2>Progressive scoring</h2><p>One award per unique solved problem per platform. LeetCode Easy, Medium and Hard count as 900, 1400 and 2300. Codeforces uses published ratings. AtCoder uses estimated difficulty rounded down to hundreds plus 800, capped at 3500. GeeksforGeeks School and Basic earn 1 point. Easy, Medium and Hard use the LeetCode scale. Unrated problems are excluded.</p>${scales.map((n, i) => `<div class="problem">${800 + 100 * i} <b class="tier-${scoreTier(n)}">${n} pts</b></div>`).join("")}`,
   );
 document.onclick = (e) => {
   let d = e.target.closest("button")?.dataset;

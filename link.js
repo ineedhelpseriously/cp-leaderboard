@@ -41,7 +41,7 @@ const messages = {
   unavailable:
     "Could not read the public profile. Check the handle and visibility, then retry.",
   expired: "Code expired. Select Get code for a new one.",
-  denied: "Sign in again and check your league access.",
+  denied: "Sign in again with a verified email.",
   taken: "This profile is already linked to another member.",
   invalid: "Enter a valid handle, without the profile URL.",
   changed: "This link has changed. Reopen Linked profiles.",
