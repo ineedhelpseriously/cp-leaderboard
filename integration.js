@@ -5,7 +5,7 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore/lite";
-import { perform } from "./service/verify.js";
+import { perform, eraseProfile } from "./service/verify.js";
 import { cfRows } from "./service/providers.js";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -215,6 +215,7 @@ try {
   assert.equal(await page.locator("#rows button").count(), 1);
   await click("#rows button");
   await wait("#history");
+  assert.equal(await page.locator("#delete-profile").count(), 0);
   assert.equal(await text(".person"), "Rival");
   assert.equal(await text(".full-name"), "Grace Hopper");
   assert.equal(await page.locator("#history .solve").count(), 3);
@@ -375,7 +376,10 @@ try {
   assert.equal(await text(".person"), "Tester");
   assert.equal(await text(".full-name"), "Ada Lovelace");
   // A verified account without a signup draft uses the shared profile setup.
-  assert.equal(await write(member, { name }), 200);
+  const readDoc = async (path) =>
+    fetch(db + path, { headers: { Authorization: "Bearer owner" } });
+  const old = (await (await readDoc(member)).json()).fields;
+  assert.equal(await write(member, { name, verified: old.verified }), 200);
   await page.reload();
   await wait("#setup");
   await page.fill("#firstName", "Ada");
@@ -388,6 +392,54 @@ try {
   assert.equal(await text(".person"), "Analyst");
   assert.equal(await text(".full-name"), "Ada Lovelace");
   console.log("First-time profile setup and saved alias passed");
+  await click("#delete-profile");
+  assert.match(await text("dialog"), /cannot be undone/);
+  await click("#keep");
+  assert.equal((await readDoc(member)).status, 200);
+  const cleanup = initializeApp({ projectId }, "cleanup");
+  try {
+    const database = getFirestore(cleanup);
+    connectFirestoreEmulator(database, "127.0.0.1", 8181, {
+      mockUserToken: { sub: "CCN8Pam76tgpl0J3zsGrWRDoYGx2" },
+    });
+    const ticket = "claims/challenge_" + localId + "_AtCoder_Unfinished";
+    await write(ticket, { code: name });
+    assert.equal((await readDoc("claims/Codeforces_example")).status, 200);
+    await page.route(
+      "https://rankbyte-verification.vercel.app/api/profile",
+      async (route) => {
+        assert.deepEqual(route.request().postDataJSON(), {
+          action: "deleteProfile",
+        });
+        const json = await eraseProfile(database, localId);
+        await route.fulfill({
+          json,
+          headers: { "Access-Control-Allow-Origin": "*" },
+        });
+      },
+    );
+    await click("#delete-profile");
+    await click("#erase");
+    await wait("#forgot");
+    for (const path of [member, ticket, "claims/Codeforces_example"])
+      assert.equal((await readDoc(path)).status, 404);
+    assert.equal((await readDoc("members/other")).status, 200);
+    const login = await fetch(api + "signInWithPassword?key=fake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        password: password + "2",
+        returnSecureToken: true,
+      }),
+    });
+    assert.equal(login.status, 400);
+    console.log(
+      "Cancel, self-deletion, login removal and handle release passed",
+    );
+  } finally {
+    await deleteApp(cleanup);
+  }
   assert.deepEqual(errors, []);
   console.log("Sign out, password reset, sign in passed");
 } catch (e) {

@@ -2,6 +2,13 @@ import { randomInt } from "node:crypto";
 import {
   doc,
   getDoc,
+  collection,
+  getDocs,
+  query,
+  where,
+  documentId,
+  writeBatch,
+  limit,
   runTransaction,
   deleteField,
 } from "firebase/firestore/lite";
@@ -15,6 +22,38 @@ function generate() {
       String.fromCharCode(97 + randomInt(26)),
     ).join("")
   );
+}
+export async function eraseProfile(db, uid) {
+  const member = doc(db, "members", uid);
+  const claims = collection(db, "claims");
+  const prefix = "challenge_" + uid + "_";
+  const pending = query(
+    claims,
+    where(documentId(), ">=", prefix),
+    where(documentId(), "<", prefix + "~"),
+    limit(400),
+  );
+  // Clear pending codes in bounded batches. Ownership changes stay transactional.
+  for (;;) {
+    const codes = await getDocs(pending);
+    if (!codes.empty) {
+      const batch = writeBatch(db);
+      codes.forEach((code) => batch.delete(code.ref));
+      await batch.commit();
+    }
+    if (codes.size < 400) break;
+  }
+  return runTransaction(db, async (tx) => {
+    const profile = (await tx.get(member)).data();
+    const owned = [];
+    for (const [platform, account] of Object.entries(profile?.verified || {})) {
+      const ref = doc(claims, platform + "_" + account.handle.toLowerCase());
+      if ((await tx.get(ref)).data()?.uid === uid) owned.push(ref);
+    }
+    for (const ref of owned) tx.delete(ref);
+    tx.delete(member);
+    return { state: "erased" };
+  });
 }
 export async function perform(
   db,
@@ -39,6 +78,7 @@ export async function perform(
     if (old) return { state: old.handle === h ? "linked" : "changed" };
     if (action === "issue")
       return runTransaction(db, async (tx) => {
+        if (!(await tx.get(ref)).exists()) return { state: "denied" };
         const saved = (await tx.get(challenge)).data();
         const now = Date.now();
         if (saved?.until > now) return { state: "ready", ...saved, now };

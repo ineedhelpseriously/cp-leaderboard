@@ -1,4 +1,4 @@
-import { getAuth } from "firebase/auth";
+import { getAuth, deleteUser } from "firebase/auth";
 import { fields, scored, valid } from "./service/platforms";
 const endpoint = "https://rankbyte-verification.vercel.app/api/profile";
 const settings = {
@@ -237,5 +237,18 @@ export function manage(db, uid, verified, modal) {
       });
     }
     reset();
+  }
+}
+
+export async function deleteProfile(uid) {
+  const user = getAuth().currentUser;
+  if (!user || user.uid !== uid) return "reauth";
+  const { state } = await request({ action: "deleteProfile" });
+  if (state !== "erased") return state;
+  try {
+    await deleteUser(user);
+    return "deleted";
+  } catch {
+    return "partial";
   }
 }

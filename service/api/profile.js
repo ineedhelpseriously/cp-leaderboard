@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { getFirestore } from "firebase/firestore/lite";
-import { perform } from "../verify.js";
+import { perform, eraseProfile } from "../verify.js";
 let app, session;
 async function database(config) {
   app ??= initializeApp(config);
@@ -44,6 +44,17 @@ export default async function handler(req, res) {
     const u = (await identity.json()).users?.[0];
     if (!u?.emailVerified || u.disabled || !u.localId)
       return res.status(403).json({ state: "denied" });
+    if (req.body?.action === "deleteProfile") {
+      // Firebase validated the bearer token above. Never accept a target uid from the client.
+      const { auth_time } = JSON.parse(
+        Buffer.from(idToken.split(".")[1], "base64url").toString(),
+      );
+      if (!Number.isFinite(auth_time) || Date.now() - auth_time * 1000 > 240000)
+        return res.status(403).json({ state: "reauth" });
+      return res
+        .status(200)
+        .json(await eraseProfile(await database(config), u.localId));
+    }
     const result = await perform(
       await database(config),
       u.localId,

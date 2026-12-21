@@ -1,4 +1,4 @@
-import { manage } from "./link";
+import { manage, deleteProfile } from "./link";
 import { counts, expand } from "./service/platforms";
 import "./style.css";
 const $ = (s) => document.querySelector(s),
@@ -123,7 +123,7 @@ function profile(p) {
     })
     .join(
       "",
-    )}</div>${p.id === me ? '<button id="edit">＋ Link profiles</button>' : ""}<p>Verified accounts · LeetCode totals apply to all time only.</p><p class="chart">Last 14 days ${spark(p)}</p></section><h2>Solved problems</h2><select><option value="">All platforms</option>${Object.keys(
+    )}</div>${p.id === me ? '<button id="edit">＋ Link profiles</button><button id="delete-profile">Delete profile</button>' : ""}<p>Verified accounts · LeetCode totals apply to all time only.</p><p class="chart">Last 14 days ${spark(p)}</p></section><h2>Solved problems</h2><select><option value="">All platforms</option>${Object.keys(
     bases,
   )
     .map((k) => `<option>${k}</option>`)
@@ -151,8 +151,46 @@ function profile(p) {
   history();
   $("select").onchange = history;
   if ($("input")) $("input").onchange = history;
+  if ($("#delete-profile"))
+    $("#delete-profile").onclick = () => confirmDelete(p);
   if ($("#edit"))
     $("#edit").onclick = () => manage(cloud.db, me, p.verified, modal);
+}
+function confirmDelete(p) {
+  modal(`<h2 class="danger">Delete profile?</h2>
+    <p>This permanently deletes <strong>${esc(p.name)}</strong> from Rankbyte, including your login, solved problems, points and linked profiles. Your accounts on other sites stay intact.</p>
+    <strong>This cannot be undone.</strong>
+    <p role="alert" id="delete-error"></p>
+    <div class="delete-actions"><button id="keep">Cancel</button><button id="erase">Permanently delete profile</button></div>`);
+  const keep = $("#keep"),
+    erase = $("#erase"),
+    notice = $("#delete-error");
+  keep.focus();
+  keep.onclick = () => dialog.close();
+  erase.onclick = async () => {
+    keep.disabled = erase.disabled = true;
+    erase.textContent = "Deleting...";
+    let state;
+    try {
+      state = await deleteProfile(p.id);
+    } catch {
+      state = "unknown";
+    }
+    if (state === "deleted") return location.reload();
+    keep.disabled = erase.disabled = false;
+    if (["reauth", "denied", "partial"].includes(state)) {
+      notice.textContent =
+        state === "partial"
+          ? "Profile data removed. Your login could not be deleted. Sign in again and retry deletion."
+          : "For your security, sign out and sign in again before deleting your profile.";
+      erase.textContent = "Sign out";
+      erase.onclick = () => cloud.logout();
+    } else {
+      notice.textContent =
+        "Could not confirm deletion. Check your connection and retry.";
+      erase.textContent = "Retry deletion";
+    }
+  };
 }
 function modal(html) {
   $("article").innerHTML = html;

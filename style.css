@@ -642,3 +642,39 @@ table tr > :last-child {
   display: block;
   line-height: 1.4;
 }
+
+.danger,
+#delete-profile,
+#delete-error {
+  color: light-dark(#b51c27, #ff858e);
+  overflow-wrap: anywhere;
+}
+#delete-profile,
+#erase {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 6px 10px;
+  font-weight: bold;
+  text-decoration: none;
+}
+#delete-profile {
+  margin: 12px 0 0 20px;
+}
+#delete-profile:hover,
+#erase {
+  background: #b51c27;
+  color: white;
+  border-color: #b51c27;
+}
+#erase:hover {
+  background: #921421;
+}
+.delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: flex-end;
+}
+dialog:has(#erase) {
+  overflow-wrap: anywhere;
+}
