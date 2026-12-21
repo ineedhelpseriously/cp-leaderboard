@@ -572,3 +572,20 @@ table tr > :last-child {
   border-right: 0;
   box-shadow: inset -1px 0 var(--line);
 }
+#providers ol {
+  margin: 8px 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+#providers li {
+  margin: 5px 0;
+}
+#providers code {
+  padding: 6px 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+#providers code + small {
+  display: block;
+  margin: 4px 0;
+}

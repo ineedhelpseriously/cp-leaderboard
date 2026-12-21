@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  function worker(){return request.auth != null && request.auth.uid == '8zMY06pRCURfWo2NCCNJuRzJifH3';}
+  function worker(){return request.auth != null && request.auth.uid == 'CCN8Pam76tgpl0J3zsGrWRDoYGx2';}
   function member(){return request.auth != null && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
   match /members/{uid} {
    function own(){return member() && uid == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() <= 128;}
@@ -11,15 +11,5 @@ service cloud.firestore {
   }
   match /allowed/{uid} {allow get: if worker();}
   match /claims/{id} {allow read, write: if worker();}
-  match /jobs/{id} {
-   function mine(){return member() && resource.data.uid == request.auth.uid;}
-   function valid(){
-    let d=request.resource.data;
-    return d.uid==request.auth.uid && d.created==request.time && d.keys().hasOnly(['uid','platform','handle','action','created','state']) && d.state=='queued' && d.action in ['verify','sync','unlink'] && d.platform in ['Codeforces','LeetCode','AtCoder','GeeksforGeeks','CodeChef','HackerRank','HackerEarth','Topcoder'] && d.handle.matches('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,49}$');
-   }
-   allow create: if member() && id.matches('^[a-f0-9]{32}$') && valid();
-   allow read: if worker() || mine();
-   allow update: if worker() || (mine() && resource.data.state=='queued' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']) && request.resource.data.state=='cancelled');
-  }
  }
 }

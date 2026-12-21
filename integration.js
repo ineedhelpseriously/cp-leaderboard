@@ -2,13 +2,11 @@ import { initializeApp, deleteApp } from "firebase/app";
 import {
   getFirestore,
   connectFirestoreEmulator,
-  getDocs,
-  collection,
-  query,
-  where,
-} from "firebase/firestore";
-import { processJob } from "./worker.js";
-import { cfRows } from "./providers.js";
+  doc,
+  updateDoc,
+} from "firebase/firestore/lite";
+import { perform } from "./service/verify.js";
+import { cfRows } from "./service/providers.js";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -215,38 +213,65 @@ try {
   const app = initializeApp({ projectId });
   const worker = getFirestore(app);
   connectFirestoreEmulator(worker, "127.0.0.1", 8181, {
-    mockUserToken: { sub: "8zMY06pRCURfWo2NCCNJuRzJifH3" },
+    mockUserToken: { sub: "CCN8Pam76tgpl0J3zsGrWRDoYGx2" },
   });
   try {
     const section = page.locator("#providers section").first();
-    async function verify(correct) {
-      await section.getByText("Get code").click();
-      const proof = await section.locator("code").innerText();
-      await section.getByText("Verify", { exact: true }).click();
-      await section.getByText("Cancel").waitFor();
-      const jobs = await getDocs(
-        query(collection(worker, "jobs"), where("state", "==", "queued")),
-      );
-      assert.equal(jobs.size, 1);
-      const sub = {
-        verdict: "OK",
-        creationTimeSeconds: Date.now() / 1000,
-        problem: { name: "Sample", index: "A", contestId: 100, rating: 1400 },
-      };
-      await processJob(
-        worker,
-        jobs.docs[0],
-        async () => (correct ? proof : "Wrong"),
-        async () => [
-          ...cfRows([sub, sub, { ...sub, verdict: "WRONG_ANSWER" }]).values(),
-        ],
-      );
-    }
-    await verify(false);
+    let visible = "Wrong",
+      calls = 0;
+    const fake = async () => {
+      calls++;
+      return visible;
+    };
+    const sub = {
+      verdict: "OK",
+      creationTimeSeconds: Date.now() / 1000,
+      problem: { name: "Sample", index: "A", contestId: 100, rating: 1400 },
+    };
+    const load = async () => [
+      ...cfRows([sub, sub, { ...sub, verdict: "WRONG_ANSWER" }]).values(),
+    ];
+    const target = { platform: "Codeforces", handle: "Example" };
+    await page.route(
+      "https://rankbyte-verification.vercel.app/api/profile",
+      async (route) => {
+        const payload = route.request().postDataJSON();
+        const json = await perform(worker, localId, payload, fake, load);
+        await route.fulfill({
+          json,
+          headers: { "Access-Control-Allow-Origin": "*" },
+        });
+      },
+    );
+    const clickLabel = (label) =>
+      section.getByRole("button", { name: label, exact: true }).click();
+    await clickLabel("Get code");
+    const original = await section.locator("code").innerText();
+    assert.match(await section.innerText(), /Settings → Social/);
+    await clickLabel("Back");
+    await clickLabel("Get code");
+    assert.equal(await section.locator("code").innerText(), original);
+    await clickLabel("Verify");
     await section.getByText(/Code not found/).waitFor();
+    assert.equal(calls, 1);
     assert.equal(await page.locator(".stack a").count(), 0);
-    await verify(true);
-    await section.getByText(/Complete/).waitFor();
+    assert.equal(await section.locator("code").innerText(), original);
+    await updateDoc(
+      doc(worker, "claims", "challenge_" + localId + "_Codeforces_Example"),
+      { until: Date.now() - 100 },
+    );
+    await clickLabel("Retry");
+    await section.getByText(/Code expired/).waitFor();
+    assert.equal(calls, 1);
+    await clickLabel("Get code");
+    visible = await section.locator("code").innerText();
+    assert.notEqual(visible, original);
+    await clickLabel("Verify");
+    await section.getByText(/Scores updated/).waitFor();
+    assert.equal(calls, 2);
+    console.log(
+      "Single lookup, stable retry, expiry, fresh code and verified import passed",
+    );
     await click("#close");
     await wait(".stack a");
     assert.match(await text("h3"), /10 pts/);

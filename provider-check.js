@@ -1,4 +1,4 @@
-import { proof, results } from "./providers.js";
+import { proof, results } from "./service/providers.js";
 const examples = {
   Codeforces: "tourist",
   LeetCode: "leetcode",

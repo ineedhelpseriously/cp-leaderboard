@@ -1,5 +1,5 @@
 import { manage } from "./link";
-import { counts, expand } from "./platforms";
+import { counts, expand } from "./service/platforms";
 import "./style.css";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
